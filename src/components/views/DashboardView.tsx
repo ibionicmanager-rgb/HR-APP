@@ -45,6 +45,7 @@ export function DashboardView({
     holidays,
     candidates,
     regularizations,
+    tasks,
     setLeaveStatus,
     reviewRegularization,
     saveAttendance,
@@ -136,6 +137,11 @@ export function DashboardView({
   const pendingRegs = useMemo(
     () => regularizations.filter((r) => r.status === 'Pending'),
     [regularizations]
+  );
+
+  const pendingTaskReviews = useMemo(
+    () => tasks.filter((t) => t.status === 'Waiting for Review'),
+    [tasks]
   );
 
   const payrollSummary = useMemo(() => {
@@ -535,6 +541,57 @@ export function DashboardView({
               </div>
             )}
           </div>
+
+          {/* Pending Task Report Reviews */}
+          {isManager && pendingTaskReviews.length > 0 && (
+            <div className={cardCls}>
+              <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200 dark:border-slate-800">
+                <div>
+                  <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                    Pending task report reviews
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    {pendingTaskReviews.length} submitted for approval
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('task-review')}
+                  className="inline-flex items-center gap-1 text-xs font-medium text-blue-700 dark:text-blue-400 hover:underline whitespace-nowrap"
+                >
+                  Review all <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+              <div className="divide-y divide-slate-200 dark:divide-slate-800">
+                {pendingTaskReviews.slice(0, 5).map((task) => (
+                  <div
+                    key={task.id}
+                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-5 py-3.5 hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition-colors"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <InitialsAvatar name={task.employeeName} />
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-slate-900 dark:text-slate-100 truncate">
+                          {task.title}
+                        </p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                          {task.employeeName} · {task.photoCount} photo{task.photoCount === 1 ? '' : 's'}
+                          {task.submittedAt ? ` · ${task.submittedAt}` : ''}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onNavigate('task-review')}
+                      className={`${btnSecondaryCls} px-3 py-1.5 text-xs`}
+                    >
+                      Open review
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Right Column: Departments + Holidays */}

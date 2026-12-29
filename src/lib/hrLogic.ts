@@ -16,6 +16,7 @@ import {
   getCycleForMonth,
   getCycleMonthForDate,
   getLocalToday,
+  shiftMonth,
 } from './dates';
 
 export const TAB_DEFS: Array<{ id: TabId; label: string; group: string }> = [
@@ -25,6 +26,11 @@ export const TAB_DEFS: Array<{ id: TabId; label: string; group: string }> = [
   { id: 'leave', label: 'Leave', group: 'Daily Ops' },
   { id: 'reg', label: 'Regularization', group: 'Daily Ops' },
   { id: 'hol', label: 'Holidays', group: 'Daily Ops' },
+  { id: 'task-assign', label: 'Assign Task', group: 'Tasks' },
+  { id: 'task-all', label: 'All Tasks', group: 'Tasks' },
+  { id: 'task-review', label: 'Review Task Report', group: 'Tasks' },
+  { id: 'task-my', label: 'My Tasks', group: 'Tasks' },
+  { id: 'task-report', label: 'Report Task', group: 'Tasks' },
   { id: 'emp', label: 'Employees', group: 'People' },
   { id: 'rec', label: 'Hiring', group: 'People' },
   { id: 'exp', label: 'Expenses', group: 'Finance' },
@@ -48,12 +54,26 @@ export const DEFAULT_ROLE_CONFIGS: RoleConfig[] = [
   {
     id: 'manager',
     name: 'Manager',
-    allowedTabs: ['dash', 'emp', 'att', 'aed', 'leave', 'reg', 'hol', 'exp', 'rec', 'rep'],
+    allowedTabs: [
+      'dash',
+      'emp',
+      'att',
+      'aed',
+      'leave',
+      'reg',
+      'hol',
+      'task-assign',
+      'task-all',
+      'task-review',
+      'exp',
+      'rec',
+      'rep',
+    ],
   },
   {
     id: 'staff',
     name: 'Staff',
-    allowedTabs: ['att', 'leave', 'reg', 'hol'],
+    allowedTabs: ['att', 'leave', 'reg', 'hol', 'task-my', 'task-report'],
   },
 ];
 
@@ -174,6 +194,115 @@ export function resolveDayDisplayStatus(
  * Single source of truth for Payroll, Salary Report, AND Payslip PDF/Preview/Share.
  * Fixes the original HTML mismatch bug where Advances & Purchases were omitted from Payslips.
  */
+function computeRawCycleForEmployee(
+  employee: Employee,
+  cycleMonth: string,
+  cycleStartDay: number,
+  attendanceMap: Map<string, AttendanceRecord>,
+  expenses: ExpenseEntry[],
+  payrollRecordsMap: Map<string, PayrollRecord>,
+  holidaysMap: Map<string, Holiday>,
+  carriedForwardIn: number
+): PayrollRow {
+  const cycle = getCycleForMonth(cycleMonth, cycleStartDay);
+  const daysInCycle = cycle.dates.length || 30;
+
+  let presentDays = 0;
+  let permissionDays = 0;
+  let halfDays = 0;
+  let weekOffDays = 0;
+  let holidayDays = 0;
+  let absentDays = 0;
+
+  for (const d of cycle.dates) {
+    if (!employee.attendanceEnabled) continue;
+    const rec = attendanceMap.get(`${d}_${employee.id}`);
+    if (rec) {
+      if (rec.status === 'Present') presentDays += 1;
+      else if (rec.status === 'Permission') permissionDays += 1;
+      else if (rec.status === 'Half day') {
+        halfDays += 1;
+        absentDays += 0.5;
+      } else if (rec.status === 'Absent') absentDays += 1;
+      else if (rec.status === 'Week off') weekOffDays += 1;
+      else if (rec.status === 'Public Holiday') holidayDays += 1;
+    } else if (holidaysMap.has(d)) {
+      holidayDays += 1;
+    }
+  }
+
+  const empExpenses = expenses
+    .filter(
+      (x) =>
+        x.employeeId === employee.id &&
+        x.date >= cycle.startDate &&
+        x.date <= cycle.endDate
+    )
+    .sort((a, b) => a.date.localeCompare(b.date));
+
+  let advance = 0;
+  let purchase = 0;
+  let bonus = 0;
+  let allowance = 0;
+  let otherDeduction = 0;
+
+  for (const x of empExpenses) {
+    const amt = Number(x.amount || 0);
+    if (x.type === 'Advance') advance += amt;
+    else if (x.type === 'Purchase') purchase += amt;
+    else if (x.type === 'Bonus') bonus += amt;
+    else if (x.type === 'Allowance') allowance += amt;
+    else if (x.type === 'Deduction') otherDeduction += amt;
+  }
+
+  const basicSalary = Number(employee.salary || 0);
+  const totalEarnings = basicSalary + bonus + allowance;
+  const absentCut = (basicSalary / daysInCycle) * absentDays;
+  const safeCarryIn = Math.max(0, carriedForwardIn || 0);
+  const totalDeductions = absentCut + advance + purchase + otherDeduction + safeCarryIn;
+  const rawNet = totalEarnings - totalDeductions;
+  const carriedForwardOut = rawNet < 0 ? Math.abs(rawNet) : 0;
+  const netPay = rawNet < 0 ? 0 : rawNet;
+  const paidDays = Math.max(0, daysInCycle - absentDays);
+
+  const payRec = payrollRecordsMap.get(`${cycleMonth}_${employee.id}`);
+
+  return {
+    employee,
+    cycleMonth,
+    daysInCycle,
+    presentDays,
+    permissionDays,
+    halfDays,
+    weekOffDays,
+    holidayDays,
+    absentDays,
+    paidDays,
+    basicSalary,
+    bonus,
+    allowance,
+    totalEarnings,
+    absentCut,
+    advance,
+    purchase,
+    otherDeduction,
+    carriedForwardIn: safeCarryIn,
+    carriedForwardOut,
+    totalDeductions,
+    netPay,
+    status: payRec?.status || 'Pending',
+    paidDate: payRec?.paidDate || '',
+    paymentMode: payRec?.paymentMode || '',
+    reference: payRec?.reference || '',
+    expenses: empExpenses,
+  };
+}
+
+/**
+ * Single source of truth for Payroll & Salary Report.
+ * Automatically carries any negative Net Payable balance forward to the next cycle month
+ * as a deduction (`carriedForwardIn`), capping the current month's payable amount at 0.
+ */
 export function computePayrollForCycle(
   cycleMonth: string,
   cycleStartDay: number,
@@ -183,95 +312,92 @@ export function computePayrollForCycle(
   payrollRecordsMap: Map<string, PayrollRecord>,
   holidaysMap: Map<string, Holiday>
 ): PayrollRow[] {
-  const cycle = getCycleForMonth(cycleMonth, cycleStartDay);
-  const daysInCycle = cycle.dates.length || 30;
+  const empIdSet = new Set(employees.map((e) => e.id));
+  const minLookbackMonth = shiftMonth(cycleMonth, -24);
+  let earliestMonth = cycleMonth;
 
-  return employees.map((employee) => {
-    let presentDays = 0;
-    let permissionDays = 0;
-    let halfDays = 0;
-    let weekOffDays = 0;
-    let holidayDays = 0;
-    let absentDays = 0;
-
-    for (const d of cycle.dates) {
-      if (!employee.attendanceEnabled) continue;
-      const rec = attendanceMap.get(`${d}_${employee.id}`);
-      if (rec) {
-        if (rec.status === 'Present') presentDays += 1;
-        else if (rec.status === 'Permission') permissionDays += 1;
-        else if (rec.status === 'Half day') {
-          halfDays += 1;
-          absentDays += 0.5;
-        } else if (rec.status === 'Absent') absentDays += 1;
-        else if (rec.status === 'Week off') weekOffDays += 1;
-        else if (rec.status === 'Public Holiday') holidayDays += 1;
-      } else if (holidaysMap.has(d)) {
-        holidayDays += 1;
-      }
+  for (const ex of expenses) {
+    if (!empIdSet.has(ex.employeeId) || !ex.date) continue;
+    const m = ex.cycleMonth || getCycleMonthForDate(ex.date, cycleStartDay);
+    if (m < earliestMonth && m >= minLookbackMonth) {
+      earliestMonth = m;
     }
+  }
 
-    const empExpenses = expenses
-      .filter(
-        (x) =>
-          x.employeeId === employee.id &&
-          x.date >= cycle.startDate &&
-          x.date <= cycle.endDate
-      )
-      .sort((a, b) => a.date.localeCompare(b.date));
-
-    let advance = 0;
-    let purchase = 0;
-    let bonus = 0;
-    let allowance = 0;
-    let otherDeduction = 0;
-
-    for (const x of empExpenses) {
-      const amt = Number(x.amount || 0);
-      if (x.type === 'Advance') advance += amt;
-      else if (x.type === 'Purchase') purchase += amt;
-      else if (x.type === 'Bonus') bonus += amt;
-      else if (x.type === 'Allowance') allowance += amt;
-      else if (x.type === 'Deduction') otherDeduction += amt;
+  for (const rec of attendanceMap.values()) {
+    if (!empIdSet.has(rec.employeeId) || !rec.date) continue;
+    const m = rec.cycleMonth || getCycleMonthForDate(rec.date, cycleStartDay);
+    if (m < earliestMonth && m >= minLookbackMonth) {
+      earliestMonth = m;
     }
+  }
 
-    const basicSalary = Number(employee.salary || 0);
-    const totalEarnings = basicSalary + bonus + allowance;
-    const absentCut = (basicSalary / daysInCycle) * absentDays;
-    const totalDeductions = absentCut + advance + purchase + otherDeduction;
-    const netPay = totalEarnings - totalDeductions;
-    const paidDays = Math.max(0, daysInCycle - absentDays);
+  const carryMap = new Map<string, number>();
 
-    const payRec = payrollRecordsMap.get(`${cycleMonth}_${employee.id}`);
+  // Roll forward negative balances month-by-month up to the month before cycleMonth
+  let cursor = earliestMonth;
+  let guard = 0;
+  while (cursor < cycleMonth && guard < 25) {
+    for (const employee of employees) {
+      const carryIn = carryMap.get(employee.id) || 0;
+      const row = computeRawCycleForEmployee(
+        employee,
+        cursor,
+        cycleStartDay,
+        attendanceMap,
+        expenses,
+        payrollRecordsMap,
+        holidaysMap,
+        carryIn
+      );
+      carryMap.set(employee.id, row.carriedForwardOut);
+    }
+    cursor = shiftMonth(cursor, 1);
+    guard += 1;
+  }
 
-    return {
+  return employees.map((employee) =>
+    computeRawCycleForEmployee(
       employee,
       cycleMonth,
-      daysInCycle,
-      presentDays,
-      permissionDays,
-      halfDays,
-      weekOffDays,
-      holidayDays,
-      absentDays,
-      paidDays,
-      basicSalary,
-      bonus,
-      allowance,
-      totalEarnings,
-      absentCut,
-      advance,
-      purchase,
-      otherDeduction,
-      totalDeductions,
-      netPay,
-      status: payRec?.status || 'Pending',
-      paidDate: payRec?.paidDate || '',
-      paymentMode: payRec?.paymentMode || '',
-      reference: payRec?.reference || '',
-      expenses: empExpenses,
-    };
-  });
+      cycleStartDay,
+      attendanceMap,
+      expenses,
+      payrollRecordsMap,
+      holidaysMap,
+      carryMap.get(employee.id) || 0
+    )
+  );
+}
+
+export interface PayslipSummary {
+  basicSalary: number;
+  grossEarnings: number;
+  absentDays: number;
+  absentCut: number;
+  totalDeductions: number;
+  netPay: number;
+}
+
+/**
+ * Single source of truth for Payslip PDF, preview, and WhatsApp/email text.
+ * Intentionally excludes Expenses (Advance, Purchase, Bonus, Allowance, Deduction).
+ */
+export function getPayslipSummary(row: PayrollRow): PayslipSummary {
+  const basicSalary = Number(row.basicSalary || 0);
+  const absentDays = Number(row.absentDays || 0);
+  const absentCut = Number(row.absentCut || 0);
+  const grossEarnings = basicSalary;
+  const totalDeductions = absentCut;
+  const netPay = grossEarnings - totalDeductions;
+  return {
+    basicSalary,
+    grossEarnings,
+    absentDays,
+    absentCut,
+    totalDeductions,
+    netPay,
+  };
 }
 
 export function buildPayslipSummaryText(
@@ -279,48 +405,33 @@ export function buildPayslipSummaryText(
   settings: CompanySettings,
   cycleLabel: string
 ): string {
+  const slip = getPayslipSummary(row);
+  const fmt = (n: number) =>
+    Number(n || 0).toLocaleString('en-IN', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
   const lines = [
-    `Dear ${row.employee.name},`,
-    '',
-    `Here is your payslip summary for ${cycleLabel} (${settings.companyName || 'Company'}).`,
-    `Employee ID: ${row.employee.code}`,
-    `Paid Days: ${row.paidDays} of ${row.daysInCycle}`,
+    `${settings.companyName || 'Company'} — Salary Slip`,
+    `Pay Period: ${cycleLabel}`,
+    `Employee: ${row.employee.name} (${row.employee.code})`,
+    `Department: ${row.employee.dept || '-'} | Role: ${row.employee.role || '-'}`,
+    `Paid Days: ${row.paidDays} of ${row.daysInCycle} (Absent: ${slip.absentDays} d)`,
     '',
     `Earnings`,
-    `- Basic Salary: Rs. ${row.basicSalary.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
-  ];
-  if (row.bonus > 0) {
-    lines.push(`- Bonus: Rs. ${row.bonus.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
-  }
-  if (row.allowance > 0) {
-    lines.push(`- Allowance: Rs. ${row.allowance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
-  }
-  lines.push(
-    `Total Earnings: Rs. ${row.totalEarnings.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+    `- Basic Salary: Rs. ${fmt(slip.basicSalary)}`,
+    `Gross Earnings: Rs. ${fmt(slip.grossEarnings)}`,
     '',
-    `Deductions`
-  );
-  lines.push(
-    `- Absent (${row.absentDays} d): Rs. ${row.absentCut.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-  );
-  if (row.advance > 0) {
-    lines.push(`- Salary Advance: Rs. ${row.advance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
-  }
-  if (row.purchase > 0) {
-    lines.push(`- Staff Purchases: Rs. ${row.purchase.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
-  }
-  if (row.otherDeduction > 0) {
-    lines.push(`- Other Deductions: Rs. ${row.otherDeduction.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
-  }
-  lines.push(
-    `Total Deductions: Rs. ${row.totalDeductions.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+    `Deductions`,
+    `- Loss of Pay (${slip.absentDays} d): Rs. ${fmt(slip.absentCut)}`,
+    `Total Deductions: Rs. ${fmt(slip.totalDeductions)}`,
     '',
-    `Net Payable: Rs. ${row.netPay.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+    `Net Payable: Rs. ${fmt(slip.netPay)}`,
     `Status: ${row.status}${row.paidDate ? ` (${formatDDMMYYYY(row.paidDate)}${row.paymentMode ? ` · ${row.paymentMode}` : ''})` : ''}`,
     '',
     `Regards,`,
-    settings.signatory || settings.companyName || 'HR Team'
-  );
+    settings.signatory || settings.companyName || 'HR Department',
+  ];
   return lines.join('\n');
 }
 

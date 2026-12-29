@@ -34,6 +34,9 @@ import {
   RegularizationStatus,
   RoleConfig,
   TabId,
+  TaskPhoto,
+  TaskPriority,
+  TaskRecord,
 } from '../types/hr';
 import {
   calcDaysInclusive,
@@ -64,6 +67,7 @@ interface HrDataContextValue {
   holidays: Holiday[];
   holidaysMap: Map<string, Holiday>;
   regularizations: AttendanceRegularization[];
+  tasks: TaskRecord[];
   saveSettings: (next: Omit<CompanySettings, 'updatedAt' | 'updatedBy'>) => Promise<void>;
   saveRoleConfig: (roleId: string, name: string, allowedTabs: TabId[]) => Promise<void>;
   deleteRoleConfig: (roleId: string) => Promise<void>;
@@ -153,6 +157,27 @@ interface HrDataContextValue {
     reviewerNote?: string;
   }) => Promise<void>;
   deleteRegularization: (regId: string) => Promise<void>;
+  assignTask: (input: {
+    employee: Employee;
+    title: string;
+    description: string;
+    priority: TaskPriority;
+    dueDate: string;
+  }) => Promise<string>;
+  startTask: (task: TaskRecord) => Promise<void>;
+  markTaskReadyForReport: (task: TaskRecord) => Promise<void>;
+  submitTaskReport: (input: {
+    task: TaskRecord;
+    reportNote: string;
+    photos: Array<{ name: string; dataUrl: string }>;
+  }) => Promise<void>;
+  reviewTaskReport: (input: {
+    task: TaskRecord;
+    decision: 'Approved' | 'Rejected';
+    reviewerNote?: string;
+  }) => Promise<void>;
+  loadTaskPhotos: (taskId: string) => Promise<TaskPhoto[]>;
+  deleteTask: (taskId: string) => Promise<void>;
   seedSampleData: () => Promise<void>;
   exportBackupPayload: () => HrBackupPayload;
   restoreBackupPayload: (
@@ -180,6 +205,7 @@ export function HrDataProvider({ children }: { children: React.ReactNode }) {
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [holidays, setHolidays] = useState<Holiday[]>([]);
   const [regularizations, setRegularizations] = useState<AttendanceRegularization[]>([]);
+  const [tasks, setTasks] = useState<TaskRecord[]>([]);
 
   // Gate all real-time Firestore listeners behind authReady + isAuthorized
   useEffect(() => {
@@ -193,6 +219,7 @@ export function HrDataProvider({ children }: { children: React.ReactNode }) {
       setCandidates([]);
       setHolidays([]);
       setRegularizations([]);
+      setTasks([]);
       setMembers([]);
       setRoleConfigs([]);
       setLoading(false);
@@ -358,6 +385,27 @@ export function HrDataProvider({ children }: { children: React.ReactNode }) {
       )
     );
 
+    // Tasks
+    const taskQuery = isManager
+      ? query(collection(db, 'tasks'), limit(500))
+      : query(collection(db, 'tasks'), where('employeeEmail', '==', userEmail), limit(200));
+    unsubs.push(
+      onSnapshot(
+        taskQuery,
+        (snap) => {
+          setTasks(
+            snap.docs
+              .map((d) => ({
+                id: d.id,
+                ...(d.data() as Omit<TaskRecord, 'id'>),
+              }))
+              .sort((a, b) => (b.dueDate || '').localeCompare(a.dueDate || '') || b.id.localeCompare(a.id))
+          );
+        },
+        (err) => handleFirestoreError(err, OperationType.LIST, 'tasks')
+      )
+    );
+
     // Candidates (Manager/Admin only)
     if (isManager) {
       unsubs.push(
@@ -448,7 +496,7 @@ export function HrDataProvider({ children }: { children: React.ReactNode }) {
       try {
         await setDoc(doc(db, 'roleConfigs', cleanId), {
           name: name.trim().slice(0, 40),
-          allowedTabs: allowedTabs.slice(0, 12),
+          allowedTabs: allowedTabs.slice(0, 18),
           updatedAt: serverTimestamp(),
           updatedBy: uid,
         });
@@ -1124,6 +1172,207 @@ export function HrDataProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const formatLocalTimestamp = () => {
+    const now = new Date();
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+  };
+
+  const assignTask = useCallback(
+    async (input: {
+      employee: Employee;
+      title: string;
+      description: string;
+      priority: TaskPriority;
+      dueDate: string;
+    }): Promise<string> => {
+      if (!uid) return '';
+      const id = `tsk_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
+      try {
+        await setDoc(doc(db, 'tasks', id), {
+          title: input.title.trim().slice(0, 120),
+          description: input.description.trim().slice(0, 1000),
+          priority: input.priority,
+          dueDate: input.dueDate,
+          employeeId: input.employee.id,
+          employeeEmail: input.employee.email.trim().toLowerCase().slice(0, 160),
+          employeeName: input.employee.name.slice(0, 120),
+          employeeCode: input.employee.code.slice(0, 32),
+          dept: input.employee.dept.slice(0, 80),
+          assignedByUid: uid,
+          assignedByName: (user?.displayName || userEmail || 'Admin').slice(0, 120),
+          status: 'Pending',
+          readyForReport: false,
+          photoCount: 0,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+          updatedBy: uid,
+        });
+        return id;
+      } catch (err) {
+        handleFirestoreError(err, OperationType.CREATE, `tasks/${id}`);
+      }
+    },
+    [uid, user?.displayName, userEmail]
+  );
+
+  const startTask = useCallback(
+    async (task: TaskRecord) => {
+      if (!uid || task.status !== 'Pending') return;
+      try {
+        await updateDoc(doc(db, 'tasks', task.id), {
+          status: 'In Progress',
+          startedAt: formatLocalTimestamp(),
+          updatedAt: serverTimestamp(),
+          updatedBy: uid,
+        });
+      } catch (err) {
+        console.warn('startTask failed', {
+          taskId: task.id,
+          status: task.status,
+          readyForReport: task.readyForReport,
+          employeeEmailMatch: (task.employeeEmail || '').toLowerCase() === userEmail,
+          isManager,
+        });
+        handleFirestoreError(err, OperationType.UPDATE, `tasks/${task.id}`);
+      }
+    },
+    [uid, userEmail, isManager]
+  );
+
+  const markTaskReadyForReport = useCallback(
+    async (task: TaskRecord) => {
+      if (!uid || task.status !== 'In Progress' || task.readyForReport) return;
+      try {
+        await updateDoc(doc(db, 'tasks', task.id), {
+          readyForReport: true,
+          completedAt: formatLocalTimestamp(),
+          updatedAt: serverTimestamp(),
+          updatedBy: uid,
+        });
+      } catch (err) {
+        console.warn('markTaskReadyForReport failed', {
+          taskId: task.id,
+          status: task.status,
+          readyForReport: task.readyForReport,
+          employeeEmailMatch: (task.employeeEmail || '').toLowerCase() === userEmail,
+          isManager,
+        });
+        handleFirestoreError(err, OperationType.UPDATE, `tasks/${task.id}`);
+      }
+    },
+    [uid, userEmail, isManager]
+  );
+
+  const loadTaskPhotos = useCallback(async (taskId: string): Promise<TaskPhoto[]> => {
+    try {
+      const snap = await getDocs(collection(db, 'tasks', taskId, 'photos'));
+      return snap.docs
+        .map((d) => ({ id: d.id, ...(d.data() as Omit<TaskPhoto, 'id'>) }))
+        .sort((a, b) => a.index - b.index);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.LIST, `tasks/${taskId}/photos`);
+    }
+  }, []);
+
+  const submitTaskReport = useCallback(
+    async (input: {
+      task: TaskRecord;
+      reportNote: string;
+      photos: Array<{ name: string; dataUrl: string }>;
+    }) => {
+      if (!uid) return;
+      const { task, reportNote } = input;
+      const trimmedPhotos = input.photos.slice(0, 10);
+      try {
+        // Save photos p0..p{n-1} and remove any stale slots before flipping task status
+        const existingSnap = await getDocs(collection(db, 'tasks', task.id, 'photos'));
+        const existingIds = new Set(existingSnap.docs.map((d) => d.id));
+        const keptIds = new Set<string>();
+
+        for (let i = 0; i < trimmedPhotos.length; i += 1) {
+          const photoId = `p${i}`;
+          keptIds.add(photoId);
+          await setDoc(doc(db, 'tasks', task.id, 'photos', photoId), {
+            index: i,
+            name: (trimmedPhotos[i].name || `photo_${i + 1}.jpg`).slice(0, 120),
+            dataUrl: trimmedPhotos[i].dataUrl,
+            uploadedBy: uid,
+            createdAt: serverTimestamp(),
+          });
+        }
+
+        const cleanupBatch = writeBatch(db);
+        let hasCleanup = false;
+        existingIds.forEach((oldId) => {
+          if (!keptIds.has(oldId)) {
+            cleanupBatch.delete(doc(db, 'tasks', task.id, 'photos', oldId));
+            hasCleanup = true;
+          }
+        });
+        if (hasCleanup) {
+          await cleanupBatch.commit();
+        }
+
+        await updateDoc(doc(db, 'tasks', task.id), {
+          status: 'Waiting for Review',
+          reportNote: reportNote.trim().slice(0, 1000),
+          photoCount: trimmedPhotos.length,
+          submittedAt: formatLocalTimestamp(),
+          updatedAt: serverTimestamp(),
+          updatedBy: uid,
+        });
+      } catch (err) {
+        handleFirestoreError(err, OperationType.WRITE, `tasks/${task.id}`);
+      }
+    },
+    [uid]
+  );
+
+  const reviewTaskReport = useCallback(
+    async (input: {
+      task: TaskRecord;
+      decision: 'Approved' | 'Rejected';
+      reviewerNote?: string;
+    }) => {
+      if (!uid || input.task.status !== 'Waiting for Review') return;
+      const { task, decision, reviewerNote } = input;
+      const cleanNote = (reviewerNote || '').trim().slice(0, 400);
+      try {
+        await updateDoc(doc(db, 'tasks', task.id), {
+          status: decision === 'Approved' ? 'Completed' : 'In Progress',
+          readyForReport: decision === 'Rejected',
+          reviewerNote: cleanNote,
+          reviewedBy: (user?.displayName || userEmail || uid).slice(0, 128),
+          reviewedAt: formatLocalTimestamp(),
+          updatedAt: serverTimestamp(),
+          updatedBy: uid,
+        });
+      } catch (err) {
+        console.warn('reviewTaskReport failed', {
+          taskId: task.id,
+          status: task.status,
+          decision,
+          isManager,
+        });
+        handleFirestoreError(err, OperationType.UPDATE, `tasks/${task.id}`);
+      }
+    },
+    [uid, user?.displayName, userEmail, isManager]
+  );
+
+  const deleteTask = useCallback(async (taskId: string) => {
+    try {
+      const photoSnap = await getDocs(collection(db, 'tasks', taskId, 'photos'));
+      const batch = writeBatch(db);
+      photoSnap.docs.forEach((d) => batch.delete(d.ref));
+      batch.delete(doc(db, 'tasks', taskId));
+      await batch.commit();
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, `tasks/${taskId}`);
+    }
+  }, []);
+
   const seedSampleData = useCallback(async () => {
     if (!uid || !isAdmin) return;
     const today = getLocalToday();
@@ -1559,6 +1808,7 @@ export function HrDataProvider({ children }: { children: React.ReactNode }) {
         holidays,
         holidaysMap,
         regularizations,
+        tasks,
         saveSettings,
         saveRoleConfig,
         deleteRoleConfig,
@@ -1581,6 +1831,13 @@ export function HrDataProvider({ children }: { children: React.ReactNode }) {
         submitRegularization,
         reviewRegularization,
         deleteRegularization,
+        assignTask,
+        startTask,
+        markTaskReadyForReport,
+        submitTaskReport,
+        reviewTaskReport,
+        loadTaskPhotos,
+        deleteTask,
         seedSampleData,
         exportBackupPayload,
         restoreBackupPayload,

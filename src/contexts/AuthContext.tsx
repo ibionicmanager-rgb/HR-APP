@@ -128,15 +128,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     ? memberDoc?.role || 'Staff'
     : null;
 
-  const isAdmin = effectiveRole === 'Admin';
-  const isManager = isAdmin || effectiveRole === 'Manager';
+  const isAdmin = effectiveRole?.toLowerCase() === 'admin';
+  const isManager = isAdmin || effectiveRole?.toLowerCase() === 'manager';
   const isAuthorized = Boolean(effectiveRole);
 
   const canAccessTab = useCallback(
     (tab: TabId, roleConfigs: RoleConfig[]) => {
       if (!effectiveRole) return false;
-      if (effectiveRole === 'Admin') return true;
+      if (effectiveRole.toLowerCase() === 'admin') {
+        if (tab === 'task-my' || tab === 'task-report') return false;
+        return true;
+      }
       if (tab === 'set') return false;
+      if (effectiveRole.toLowerCase() === 'manager') {
+        if (tab === 'task-my' || tab === 'task-report') return false;
+        if (tab === 'task-assign' || tab === 'task-all' || tab === 'task-review') return true;
+      } else if (tab === 'task-assign' || tab === 'task-all' || tab === 'task-review') {
+        return false;
+      }
       const source = roleConfigs.length > 0 ? roleConfigs : DEFAULT_ROLE_CONFIGS;
       const match = source.find(
         (r) => r.name.toLowerCase() === effectiveRole.toLowerCase()
@@ -146,12 +155,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (tab === 'reg') {
           return match.allowedTabs.includes('att') || match.allowedTabs.includes('leave');
         }
+        if (tab === 'task-my' || tab === 'task-report') {
+          return match.allowedTabs.includes('att') || match.allowedTabs.includes('leave');
+        }
         return false;
       }
       const fallback = DEFAULT_ROLE_CONFIGS.find(
         (r) => r.name.toLowerCase() === effectiveRole.toLowerCase()
       );
-      return fallback ? fallback.allowedTabs.includes(tab) : ['att', 'leave', 'reg'].includes(tab);
+      return fallback
+        ? fallback.allowedTabs.includes(tab)
+        : ['att', 'leave', 'reg', 'task-my', 'task-report'].includes(tab);
     },
     [effectiveRole]
   );

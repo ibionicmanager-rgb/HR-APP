@@ -6,11 +6,24 @@ export type TabId =
   | 'leave'
   | 'reg'
   | 'hol'
+  | 'task-assign'
+  | 'task-all'
+  | 'task-review'
+  | 'task-my'
+  | 'task-report'
   | 'exp'
   | 'pay'
   | 'rec'
   | 'rep'
   | 'set';
+
+export type TaskStatus =
+  | 'Pending'
+  | 'In Progress'
+  | 'Waiting for Review'
+  | 'Completed';
+
+export type TaskPriority = 'Low' | 'Medium' | 'High';
 
 export type AttendanceStatus =
   | 'Present'
@@ -215,6 +228,43 @@ export interface Holiday {
   updatedBy?: string;
 }
 
+export interface TaskRecord {
+  id: string;
+  title: string;
+  description: string;
+  priority: TaskPriority;
+  dueDate: string;
+  employeeId: string;
+  employeeEmail: string;
+  employeeName: string;
+  employeeCode: string;
+  dept: string;
+  assignedByUid: string;
+  assignedByName: string;
+  status: TaskStatus;
+  readyForReport: boolean;
+  startedAt?: string;
+  completedAt?: string;
+  reportNote?: string;
+  photoCount: number;
+  submittedAt?: string;
+  reviewerNote?: string;
+  reviewedBy?: string;
+  reviewedAt?: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+  updatedBy?: string;
+}
+
+export interface TaskPhoto {
+  id: string; // p0..p9
+  index: number;
+  name: string;
+  dataUrl: string;
+  uploadedBy?: string;
+  createdAt?: unknown;
+}
+
 export interface PayrollRow {
   employee: Employee;
   cycleMonth: string;
@@ -234,6 +284,8 @@ export interface PayrollRow {
   advance: number;
   purchase: number;
   otherDeduction: number;
+  carriedForwardIn: number;
+  carriedForwardOut: number;
   totalDeductions: number;
   netPay: number;
   status: PaymentStatus;

@@ -2,12 +2,17 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   CalendarCheck,
   CalendarDays,
+  CheckSquare,
+  ClipboardCheck,
   ClipboardEdit,
+  ClipboardPlus,
   Clock,
   Eye,
   EyeOff,
   FileBarChart2,
+  FileUp,
   LayoutDashboard,
+  ListTodo,
   LogOut,
   Menu,
   ReceiptIndianRupee,
@@ -45,6 +50,11 @@ import { PayrollView } from './components/views/PayrollView';
 import { HiringView } from './components/views/HiringView';
 import { ReportsView } from './components/views/ReportsView';
 import { SettingsView } from './components/views/SettingsView';
+import { AssignTaskView } from './components/views/tasks/AssignTaskView';
+import { AllTasksView } from './components/views/tasks/AllTasksView';
+import { ReviewTaskReportView } from './components/views/tasks/ReviewTaskReportView';
+import { MyTasksView } from './components/views/tasks/MyTasksView';
+import { ReportTaskView } from './components/views/tasks/ReportTaskView';
 
 const TAB_ICONS: Record<TabId, React.ComponentType<{ className?: string }>> = {
   dash: LayoutDashboard,
@@ -53,6 +63,11 @@ const TAB_ICONS: Record<TabId, React.ComponentType<{ className?: string }>> = {
   leave: CalendarDays,
   reg: Clock,
   hol: SunMedium,
+  'task-assign': ClipboardPlus,
+  'task-all': ListTodo,
+  'task-review': ClipboardCheck,
+  'task-my': CheckSquare,
+  'task-report': FileUp,
   emp: Users,
   rec: UserPlus,
   exp: ReceiptIndianRupee,
@@ -103,7 +118,7 @@ function WorkspaceShell() {
     canAccessTab,
     refreshMembership,
   } = useAuth();
-  const { settings, roleConfigs, leaves, regularizations } = useHrData();
+  const { settings, roleConfigs, leaves, regularizations, tasks } = useHrData();
   const pendingLeaveCount = useMemo(
     () => leaves.filter((l) => l.status === 'Pending').length,
     [leaves]
@@ -111,6 +126,18 @@ function WorkspaceShell() {
   const pendingRegCount = useMemo(
     () => regularizations.filter((r) => r.status === 'Pending').length,
     [regularizations]
+  );
+  const pendingTaskReviewCount = useMemo(
+    () => tasks.filter((t) => t.status === 'Waiting for Review').length,
+    [tasks]
+  );
+  const myActiveTaskCount = useMemo(
+    () => tasks.filter((t) => t.status === 'Pending' || t.status === 'In Progress').length,
+    [tasks]
+  );
+  const readyReportTaskCount = useMemo(
+    () => tasks.filter((t) => t.status === 'In Progress' && t.readyForReport).length,
+    [tasks]
   );
 
   const [activeTab, setActiveTab] = useState<TabId>('dash');
@@ -444,7 +471,7 @@ function WorkspaceShell() {
   const currentTabMeta = visibleTabs.find((t) => t.id === activeTab);
   const todayIso = getLocalToday();
 
-  const navGroups = ['Overview', 'Daily Ops', 'People', 'Finance', 'System'];
+  const navGroups = ['Overview', 'Daily Ops', 'Tasks', 'People', 'Finance', 'System'];
   const renderNav = (onPick?: () => void) => (
     <div className="flex flex-col h-full bg-[#0f172a] dark:bg-[#060911] text-slate-200">
       <div className="h-14 px-5 border-b border-white/[0.08] flex items-center gap-2.5 shrink-0">
@@ -500,6 +527,21 @@ function WorkspaceShell() {
                     {item.id === 'leave' && pendingLeaveCount > 0 && (
                       <span className="text-xs font-mono tabular-nums font-semibold text-amber-300">
                         {pendingLeaveCount}
+                      </span>
+                    )}
+                    {item.id === 'task-review' && pendingTaskReviewCount > 0 && (
+                      <span className="text-xs font-mono tabular-nums font-semibold text-amber-300">
+                        {pendingTaskReviewCount}
+                      </span>
+                    )}
+                    {item.id === 'task-my' && myActiveTaskCount > 0 && (
+                      <span className="text-xs font-mono tabular-nums font-semibold text-blue-300">
+                        {myActiveTaskCount}
+                      </span>
+                    )}
+                    {item.id === 'task-report' && readyReportTaskCount > 0 && (
+                      <span className="text-xs font-mono tabular-nums font-semibold text-amber-300">
+                        {readyReportTaskCount}
                       </span>
                     )}
                   </button>
@@ -604,6 +646,13 @@ function WorkspaceShell() {
           {activeTab === 'leave' && <LeaveView />}
           {activeTab === 'reg' && <RegularizationView />}
           {activeTab === 'hol' && <HolidaysView />}
+          {activeTab === 'task-assign' && <AssignTaskView />}
+          {activeTab === 'task-all' && <AllTasksView />}
+          {activeTab === 'task-review' && <ReviewTaskReportView />}
+          {activeTab === 'task-my' && (
+            <MyTasksView onOpenReportTask={() => setActiveTab('task-report')} />
+          )}
+          {activeTab === 'task-report' && <ReportTaskView />}
           {activeTab === 'exp' && <ExpensesView />}
           {activeTab === 'pay' && <PayrollView />}
           {activeTab === 'rec' && <HiringView />}

@@ -10,6 +10,7 @@ import {
   getCycleForMonth,
   getLocalToday,
   monthLabel,
+  shiftMonth,
 } from '../../lib/dates';
 import {
   buildPayslipSummaryText,
@@ -28,6 +29,7 @@ import {
   Modal,
   useToast,
 } from '../UiPrimitives';
+import { PayslipSheet } from '../PayslipSheet';
 
 export function PayrollView() {
   const { isAdmin } = useAuth();
@@ -166,7 +168,7 @@ export function PayrollView() {
             Payroll
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Cycle: {cycle.label} ({cycle.dates.length} days) · Net payable matches Payslip PDF 100%.
+            Cycle: {cycle.label} ({cycle.dates.length} days) · Negative net pay carries forward to next month. Payslip excludes Expenses.
           </p>
         </div>
         <div className="w-full sm:w-48">
@@ -249,12 +251,26 @@ export function PayrollView() {
                       {r.absentDays > 0 ? `- ₹${formatINR(r.absentCut)} (${r.absentDays}d)` : '-'}
                     </td>
                     <td className="px-4 py-3 text-right font-mono tabular-nums text-rose-700 dark:text-rose-400 whitespace-nowrap">
-                      {r.advance + r.purchase + r.otherDeduction > 0
-                        ? `- ₹${formatINR(r.advance + r.purchase + r.otherDeduction)}`
-                        : '-'}
+                      {r.advance + r.purchase + r.otherDeduction + r.carriedForwardIn > 0 ? (
+                        <div>
+                          <p>- ₹{formatINR(r.advance + r.purchase + r.otherDeduction + r.carriedForwardIn)}</p>
+                          {r.carriedForwardIn > 0 && (
+                            <p className="text-[11px] text-amber-700 dark:text-amber-400">
+                              Prev. bal: ₹{formatINR(r.carriedForwardIn)}
+                            </p>
+                          )}
+                        </div>
+                      ) : (
+                        '-'
+                      )}
                     </td>
                     <td className="px-4 py-3 text-right font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100 whitespace-nowrap">
-                      ₹{formatINR(r.netPay)}
+                      <p>₹{formatINR(r.netPay)}</p>
+                      {r.carriedForwardOut > 0 && (
+                        <p className="text-[11px] font-medium text-rose-700 dark:text-rose-400">
+                          ₹{formatINR(r.carriedForwardOut)} → {monthLabel(shiftMonth(cycleMonth, 1))}
+                        </p>
+                      )}
                     </td>
                     <td className="px-4 py-3 whitespace-nowrap">
                       <p
@@ -319,11 +335,18 @@ export function PayrollView() {
       >
         {payingRow && (
           <form onSubmit={confirmMarkPaid} className="space-y-4">
-            <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
-              <span className="text-xs text-slate-600 dark:text-slate-400">Net payable</span>
-              <span className="text-lg font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
-                ₹{formatINR2(payingRow.netPay)}
-              </span>
+            <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-1">
+              <div className="flex items-center justify-between">
+                <span className="text-xs text-slate-600 dark:text-slate-400">Net payable</span>
+                <span className="text-lg font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
+                  ₹{formatINR2(payingRow.netPay)}
+                </span>
+              </div>
+              {payingRow.carriedForwardOut > 0 && (
+                <p className="text-xs text-rose-700 dark:text-rose-400 font-mono tabular-nums">
+                  Balance ₹{formatINR2(payingRow.carriedForwardOut)} moved to {monthLabel(shiftMonth(cycleMonth, 1))}.
+                </p>
+              )}
             </div>
             <div>
               <label className={labelCls}>Payment date</label>
@@ -377,100 +400,15 @@ export function PayrollView() {
       {/* Payslip Preview Modal */}
       <Modal
         open={Boolean(previewRow)}
-        title={`Payslip — ${previewRow?.employee.name || ''} (${monthLabel(cycleMonth)})`}
+        title={`Salary Slip — ${previewRow?.employee.name || ''} (${monthLabel(cycleMonth)})`}
         onClose={() => setPreviewRow(null)}
-        maxWidth="max-w-lg"
+        maxWidth="max-w-3xl"
       >
         {previewRow && (
           <div className="space-y-4">
-            <div className="flex items-start justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-3">
-              <div>
-                <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                  {settings.companyName || 'Company'}
-                </p>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  {cycle.label} · {previewRow.employee.code}
-                </p>
-              </div>
-              <span
-                className={`text-xs font-semibold ${
-                  previewRow.status === 'Paid'
-                    ? 'text-emerald-700 dark:text-emerald-400'
-                    : 'text-amber-700 dark:text-amber-400'
-                }`}
-              >
-                {previewRow.status}
-              </span>
-            </div>
+            <PayslipSheet row={previewRow} settings={settings} />
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
-              <div className="space-y-1.5">
-                <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                  Earnings
-                </p>
-                <div className="flex justify-between">
-                  <span>Basic salary</span>
-                  <span className="font-mono tabular-nums">₹{formatINR2(previewRow.basicSalary)}</span>
-                </div>
-                {previewRow.bonus > 0 && (
-                  <div className="flex justify-between">
-                    <span>Bonus</span>
-                    <span className="font-mono tabular-nums">₹{formatINR2(previewRow.bonus)}</span>
-                  </div>
-                )}
-                {previewRow.allowance > 0 && (
-                  <div className="flex justify-between">
-                    <span>Allowance</span>
-                    <span className="font-mono tabular-nums">₹{formatINR2(previewRow.allowance)}</span>
-                  </div>
-                )}
-                <div className="flex justify-between pt-1.5 border-t border-slate-200 dark:border-slate-800 font-semibold">
-                  <span>Total earnings</span>
-                  <span className="font-mono tabular-nums">₹{formatINR2(previewRow.totalEarnings)}</span>
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                  Deductions
-                </p>
-                <div className="flex justify-between">
-                  <span>Absent ({previewRow.absentDays} d)</span>
-                  <span className="font-mono tabular-nums">₹{formatINR2(previewRow.absentCut)}</span>
-                </div>
-                {previewRow.advance > 0 && (
-                  <div className="flex justify-between">
-                    <span>Salary advance</span>
-                    <span className="font-mono tabular-nums">₹{formatINR2(previewRow.advance)}</span>
-                  </div>
-                )}
-                {previewRow.purchase > 0 && (
-                  <div className="flex justify-between">
-                    <span>Staff purchases</span>
-                    <span className="font-mono tabular-nums">₹{formatINR2(previewRow.purchase)}</span>
-                  </div>
-                )}
-                {previewRow.otherDeduction > 0 && (
-                  <div className="flex justify-between">
-                    <span>Other deductions</span>
-                    <span className="font-mono tabular-nums">₹{formatINR2(previewRow.otherDeduction)}</span>
-                  </div>
-                )}
-                <div className="flex justify-between pt-1.5 border-t border-slate-200 dark:border-slate-800 font-semibold">
-                  <span>Total deductions</span>
-                  <span className="font-mono tabular-nums">₹{formatINR2(previewRow.totalDeductions)}</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between px-4 py-3 rounded-lg bg-blue-700 text-white">
-              <span className="font-semibold">Net payable</span>
-              <span className="font-mono tabular-nums text-lg font-semibold">
-                ₹{formatINR2(previewRow.netPay)}
-              </span>
-            </div>
-
-            <div className="flex flex-wrap gap-2 pt-2">
+            <div className="flex flex-wrap gap-2 pt-1">
               <button
                 type="button"
                 onClick={() => {

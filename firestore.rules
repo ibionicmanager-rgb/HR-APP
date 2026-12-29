@@ -54,16 +54,19 @@ service cloud.firestore {
         );
     }
 
-    function memberRole() {
-      return get(/databases/$(database)/documents/members/$(userEmail())).data.role;
+    function hasMemberRole(targetRole) {
+      return hasMemberDoc()
+        && 'role' in get(/databases/$(database)/documents/members/$(userEmail())).data
+        && get(/databases/$(database)/documents/members/$(userEmail())).data.role is string
+        && get(/databases/$(database)/documents/members/$(userEmail())).data.role.lower() == targetRole;
     }
 
     function isAdmin() {
-      return isBootstrappedAdmin() || (hasMemberDoc() && memberRole() == 'Admin');
+      return isBootstrappedAdmin() || hasMemberRole('admin');
     }
 
     function isManager() {
-      return isAdmin() || (hasMemberDoc() && memberRole() == 'Manager');
+      return isAdmin() || hasMemberRole('manager');
     }
 
     function isAuthorizedMember() {
@@ -121,8 +124,8 @@ service cloud.firestore {
       return data.keys().hasAll(['name', 'allowedTabs', 'updatedAt', 'updatedBy'])
         && data.keys().hasOnly(['name', 'allowedTabs', 'updatedAt', 'updatedBy'])
         && data.name is string && data.name.size() >= 1 && data.name.size() <= 40
-        && data.allowedTabs is list && data.allowedTabs.size() <= 12
-        && data.allowedTabs.hasOnly(['dash', 'emp', 'att', 'aed', 'leave', 'reg', 'hol', 'exp', 'pay', 'rec', 'rep', 'set'])
+        && data.allowedTabs is list && data.allowedTabs.size() <= 18
+        && data.allowedTabs.hasOnly(['dash', 'emp', 'att', 'aed', 'leave', 'reg', 'hol', 'task-assign', 'task-all', 'task-review', 'task-my', 'task-report', 'exp', 'pay', 'rec', 'rep', 'set'])
         && data.updatedAt == request.time
         && data.updatedBy is string && data.updatedBy == request.auth.uid && data.updatedBy.size() <= 128;
     }
@@ -286,6 +289,58 @@ service cloud.firestore {
         && data.createdAt is timestamp
         && data.updatedAt == request.time
         && data.updatedBy is string && data.updatedBy == request.auth.uid && data.updatedBy.size() <= 128;
+    }
+
+    function isValidTask(data) {
+      return data.keys().hasAll(['title', 'description', 'priority', 'dueDate', 'employeeId', 'employeeEmail', 'employeeName', 'employeeCode', 'dept', 'assignedByUid', 'assignedByName', 'status', 'readyForReport', 'photoCount', 'createdAt', 'updatedAt', 'updatedBy'])
+        && data.keys().hasOnly(['title', 'description', 'priority', 'dueDate', 'employeeId', 'employeeEmail', 'employeeName', 'employeeCode', 'dept', 'assignedByUid', 'assignedByName', 'status', 'readyForReport', 'startedAt', 'completedAt', 'reportNote', 'photoCount', 'submittedAt', 'reviewerNote', 'reviewedBy', 'reviewedAt', 'createdAt', 'updatedAt', 'updatedBy'])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.description is string && data.description.size() <= 1000
+        && data.priority in ['Low', 'Medium', 'High']
+        && isValidDateStr(data.dueDate)
+        && isValidId(data.employeeId)
+        && data.employeeEmail is string && data.employeeEmail.size() <= 160
+        && data.employeeName is string && data.employeeName.size() >= 1 && data.employeeName.size() <= 120
+        && data.employeeCode is string && data.employeeCode.size() <= 32
+        && data.dept is string && data.dept.size() <= 80
+        && data.assignedByUid is string && data.assignedByUid.size() <= 128
+        && data.assignedByName is string && data.assignedByName.size() <= 120
+        && data.status in ['Pending', 'In Progress', 'Waiting for Review', 'Completed']
+        && data.readyForReport is bool
+        && isOptString(data, 'startedAt', 40)
+        && isOptString(data, 'completedAt', 40)
+        && isOptString(data, 'reportNote', 1000)
+        && isNum(data.photoCount, 0, 10)
+        && isOptString(data, 'submittedAt', 40)
+        && isOptString(data, 'reviewerNote', 400)
+        && isOptString(data, 'reviewedBy', 128)
+        && isOptString(data, 'reviewedAt', 40)
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time
+        && data.updatedBy is string && data.updatedBy == request.auth.uid && data.updatedBy.size() <= 128;
+    }
+
+    function isValidTaskPhoto(data) {
+      return data.keys().hasAll(['index', 'name', 'dataUrl', 'uploadedBy', 'createdAt'])
+        && data.keys().hasOnly(['index', 'name', 'dataUrl', 'uploadedBy', 'createdAt'])
+        && data.index is int && data.index >= 0 && data.index <= 9
+        && data.name is string && data.name.size() <= 120
+        && data.dataUrl is string && data.dataUrl.size() >= 30 && data.dataUrl.size() <= 240000
+        && data.dataUrl.matches('^data:image/(jpeg|jpg|png|webp);base64,.*')
+        && data.uploadedBy is string && data.uploadedBy == request.auth.uid && data.uploadedBy.size() <= 128
+        && data.createdAt == request.time;
+    }
+
+    function isTaskAssignee(data) {
+      return hasMemberDoc() && (
+        (data.employeeEmail is string && data.employeeEmail.lower() == userEmail())
+        || (
+          'employeeId' in get(/databases/$(database)/documents/members/$(userEmail())).data
+          && get(/databases/$(database)/documents/members/$(userEmail())).data.employeeId is string
+          && get(/databases/$(database)/documents/members/$(userEmail())).data.employeeId.size() > 0
+          && get(/databases/$(database)/documents/members/$(userEmail())).data.employeeId == data.employeeId
+        )
+      );
     }
 
     // ---- Collections ----
@@ -472,6 +527,87 @@ service cloud.firestore {
           )
         );
       allow delete: if isValidId(regId) && (isAdmin() || (hasMemberDoc() && existing().employeeEmail == userEmail() && existing().status == 'Pending'));
+    }
+
+    match /tasks/{taskId} {
+      allow get: if isValidId(taskId) && (isManager() || isTaskAssignee(existing()));
+      allow list: if isManager() || (hasMemberDoc() && resource.data.employeeEmail == userEmail());
+      allow create: if isValidId(taskId) && isManager() && isValidTask(incoming())
+        && incoming().createdAt == request.time
+        && incoming().assignedByUid == request.auth.uid
+        && incoming().status == 'Pending'
+        && incoming().readyForReport == false
+        && incoming().photoCount == 0
+        && existsAfter(/databases/$(database)/documents/employees/$(incoming().employeeId));
+      allow update: if isValidId(taskId) && isValidTask(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().employeeId == existing().employeeId
+        && incoming().employeeEmail == existing().employeeEmail
+        && incoming().assignedByUid == existing().assignedByUid
+        && (
+          (
+            isTaskAssignee(existing())
+            && (
+              (
+                existing().status == 'Pending'
+                && incoming().status == 'In Progress'
+                && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'startedAt', 'updatedAt', 'updatedBy'])
+              )
+              || (
+                existing().status == 'In Progress'
+                && (!('readyForReport' in existing()) || existing().readyForReport == false)
+                && incoming().status == 'In Progress'
+                && incoming().readyForReport == true
+                && incoming().diff(existing()).affectedKeys().hasOnly(['readyForReport', 'completedAt', 'updatedAt', 'updatedBy'])
+              )
+              || (
+                existing().status == 'In Progress'
+                && existing().readyForReport == true
+                && incoming().status == 'Waiting for Review'
+                && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'reportNote', 'photoCount', 'submittedAt', 'updatedAt', 'updatedBy'])
+              )
+            )
+          )
+          || isAdmin()
+          || (
+            isManager()
+            && (
+              (
+                existing().status == 'Waiting for Review'
+                && incoming().status in ['Completed', 'In Progress']
+                && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'readyForReport', 'reviewerNote', 'reviewedBy', 'reviewedAt', 'updatedAt', 'updatedBy'])
+              )
+              || (
+                existing().status == 'Pending'
+                && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'priority', 'dueDate', 'updatedAt', 'updatedBy'])
+              )
+            )
+          )
+        );
+      allow delete: if isValidId(taskId) && isManager();
+
+      match /photos/{photoId} {
+        allow get: if isValidId(taskId) && isValidId(photoId)
+          && (isManager() || isTaskAssignee(get(/databases/$(database)/documents/tasks/$(taskId)).data));
+        allow list: if isManager() || isTaskAssignee(get(/databases/$(database)/documents/tasks/$(taskId)).data);
+        allow create, update: if isValidId(taskId) && photoId.matches('^p[0-9]$') && isValidTaskPhoto(incoming())
+          && (
+            isManager()
+            || (
+              isTaskAssignee(get(/databases/$(database)/documents/tasks/$(taskId)).data)
+              && get(/databases/$(database)/documents/tasks/$(taskId)).data.status == 'In Progress'
+              && get(/databases/$(database)/documents/tasks/$(taskId)).data.readyForReport == true
+            )
+          );
+        allow delete: if isValidId(taskId) && isValidId(photoId)
+          && (
+            isManager()
+            || (
+              isTaskAssignee(get(/databases/$(database)/documents/tasks/$(taskId)).data)
+              && get(/databases/$(database)/documents/tasks/$(taskId)).data.status == 'In Progress'
+            )
+          );
+      }
     }
   }
 }

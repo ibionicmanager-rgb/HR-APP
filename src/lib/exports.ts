@@ -12,7 +12,7 @@ import {
   getLocalToday,
   monthLabel,
 } from './dates';
-import { fillLetterTemplate } from './hrLogic';
+import { fillLetterTemplate, getPayslipSummary } from './hrLogic';
 
 export function downloadBlob(filename: string, blob: Blob): void {
   const url = URL.createObjectURL(blob);
@@ -201,234 +201,352 @@ function drawFooter(doc: jsPDF, settings: CompanySettings): void {
 }
 
 /**
- * Fully itemized Payslip PDF matching Payroll calculations 100%
- * (includes Basic Salary, Bonus, Allowance, Absent Cut, Salary Advance, Staff Purchases, Other Deductions).
+ * Executive corporate A4 Payslip PDF (Salary & Attendance only — Expenses excluded).
  */
 export function buildPayslipPdf(row: PayrollRow, settings: CompanySettings): jsPDF {
   const doc = new jsPDF({ unit: 'pt', format: 'a4' });
   const W = doc.internal.pageSize.getWidth();
   const H = doc.internal.pageSize.getHeight();
+  const M = 42;
+  const CW = W - M * 2;
   const cycle = getCycleForMonth(row.cycleMonth, settings.cycleStartDay);
+  const slip = getPayslipSummary(row);
 
-  const PRIMARY: [number, number, number] = [15, 23, 42];
-  const ACCENT: [number, number, number] = [29, 78, 216];
-  const SOFT_BG: [number, number, number] = [241, 245, 249];
+  const INK: [number, number, number] = [15, 23, 42];
+  const SLATE: [number, number, number] = [71, 85, 105];
+  const MUTED: [number, number, number] = [100, 116, 139];
+  const LINE: [number, number, number] = [203, 213, 225];
+  const SOFT: [number, number, number] = [248, 250, 252];
+  const PAID_GREEN: [number, number, number] = [22, 101, 52];
+  const PENDING_AMBER: [number, number, number] = [146, 64, 14];
+  const WHITE: [number, number, number] = [255, 255, 255];
 
-  let x = 40;
+  // Top executive bar
+  doc.setFillColor(...INK);
+  doc.rect(0, 0, W, 6, 'F');
+
+  // Subtle outer frame border for print-ready crispness
+  doc.setDrawColor(226, 232, 240);
+  doc.setLineWidth(0.75);
+  doc.rect(24, 20, W - 48, H - 40);
+
+  // Header: Company logo + identity on left, clean title block on right
+  let headerX = M;
   if (settings.logoDataUrl && settings.logoWidth && settings.logoHeight) {
     try {
-      const lh = 46;
-      const lw = Math.min(lh * (settings.logoWidth / settings.logoHeight), 120);
-      doc.addImage(settings.logoDataUrl, 'PNG', 40, 28, lw, lh);
-      x = 40 + lw + 14;
+      const lh = 44;
+      const lw = Math.min(lh * (settings.logoWidth / settings.logoHeight), 115);
+      doc.addImage(settings.logoDataUrl, 'PNG', M, 40, lw, lh);
+      headerX = M + lw + 14;
     } catch {
       // skip invalid logo
     }
-  }
-
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(18);
-  doc.setTextColor(...PRIMARY);
-  doc.text(settings.companyName || 'Company', x, 48);
-
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9);
-  doc.setTextColor(71, 85, 105);
-  if (settings.address) {
-    doc.text(doc.splitTextToSize(settings.address, W - x - 240), x, 63);
-  }
-
-  doc.setFillColor(...ACCENT);
-  doc.roundedRect(W - 228, 26, 188, 54, 4, 4, 'F');
-  doc.setTextColor(255, 255, 255);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(19);
-  doc.text('PAY SLIP', W - 134, 50, { align: 'center' });
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9);
-  doc.text(monthLabel(row.cycleMonth), W - 134, 67, { align: 'center' });
-
-  doc.setDrawColor(203, 213, 225);
-  doc.setLineWidth(1);
-  doc.line(40, 96, W - 40, 96);
-
-  let y = 120;
-  const kv = (label: string, value: string, cx: number, cy: number) => {
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(9.5);
-    doc.setTextColor(51, 65, 85);
-    doc.text(label, cx, cy);
-    doc.text(':', cx + 90, cy);
-    doc.setFont('helvetica', 'normal');
-    doc.setTextColor(15, 23, 42);
-    doc.text(value, cx + 100, cy);
-  };
-
-  kv('Employee Name', row.employee.name, 40, y);
-  kv('Employee ID', row.employee.code, 40, y + 18);
-  kv('Role', row.employee.role || '-', 40, y + 36);
-  kv('Department', row.employee.dept || '-', 40, y + 54);
-
-  doc.setDrawColor(226, 232, 240);
-  doc.setLineWidth(0.8);
-  doc.line(W / 2, y - 10, W / 2, y + 62);
-
-  kv('Pay Period', cycle.label, W / 2 + 16, y);
-  kv('Days in Cycle', String(row.daysInCycle), W / 2 + 16, y + 18);
-  kv('Paid Days', String(row.paidDays), W / 2 + 16, y + 36);
-  kv(
-    'Payment Status',
-    row.status === 'Paid'
-      ? `Paid${row.paidDate ? ` (${formatDDMMYYYY(row.paidDate)})` : ''}`
-      : 'Pending',
-    W / 2 + 16,
-    y + 54
-  );
-
-  y += 78;
-  const bw = (W - 80 - 30) / 4;
-  const summaryBoxes: Array<[string, string]> = [
-    ['Present / Perm', String(row.presentDays + row.permissionDays)],
-    ['Week Off / Holiday', `${row.weekOffDays} / ${row.holidayDays}`],
-    ['Absent (incl. Half)', String(row.absentDays)],
-    ['Paid Days', String(row.paidDays)],
-  ];
-  summaryBoxes.forEach(([label, val], i) => {
-    const bx = 40 + i * (bw + 10);
-    doc.setFillColor(...SOFT_BG);
-    doc.roundedRect(bx, y, bw, 44, 4, 4, 'F');
+  } else {
+    // Clean monogram mark when no logo image is configured
+    doc.setFillColor(...INK);
+    doc.roundedRect(M, 42, 38, 38, 4, 4, 'F');
+    const initials = (settings.companyName || 'HR')
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((w) => w[0]?.toUpperCase() || '')
+      .join('');
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(14);
-    doc.setTextColor(...PRIMARY);
-    doc.text(val, bx + bw / 2, y + 20, { align: 'center' });
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8);
-    doc.setTextColor(71, 85, 105);
-    doc.text(label, bx + bw / 2, y + 34, { align: 'center' });
-  });
+    doc.setTextColor(...WHITE);
+    doc.text(initials || 'HR', M + 19, 66, { align: 'center' });
+    headerX = M + 50;
+  }
 
-  y += 62;
-  const gw = (W - 80 - 16) / 2;
-  const earnRows: string[][] = [['Basic Salary', formatINR2(row.basicSalary)]];
-  if (row.bonus > 0) earnRows.push(['Bonus', formatINR2(row.bonus)]);
-  if (row.allowance > 0) earnRows.push(['Allowance', formatINR2(row.allowance)]);
-
-  const deductRows: string[][] = [
-    [`Absent (${row.absentDays} ${row.absentDays === 1 ? 'day' : 'days'})`, formatINR2(row.absentCut)],
-  ];
-  if (row.advance > 0) deductRows.push(['Salary Advance', formatINR2(row.advance)]);
-  if (row.purchase > 0) deductRows.push(['Staff Purchases', formatINR2(row.purchase)]);
-  if (row.otherDeduction > 0) deductRows.push(['Other Deductions', formatINR2(row.otherDeduction)]);
-
-  const baseOpts = {
-    theme: 'grid' as const,
-    styles: {
-      fontSize: 9.5,
-      cellPadding: 6,
-      lineColor: [203, 213, 225] as [number, number, number],
-      lineWidth: 0.5,
-      textColor: [30, 41, 59] as [number, number, number],
-    },
-    headStyles: {
-      fillColor: PRIMARY,
-      textColor: [255, 255, 255] as [number, number, number],
-      fontStyle: 'bold' as const,
-    },
-    footStyles: {
-      fillColor: SOFT_BG,
-      textColor: PRIMARY,
-      fontStyle: 'bold' as const,
-    },
-    columnStyles: { 1: { halign: 'right' as const, cellWidth: 88 } },
-    didParseCell(hook: { column: { index: number }; cell: { styles: { halign: string } } }) {
-      if (hook.column.index === 1) hook.cell.styles.halign = 'right';
-    },
-  };
-
-  autoTable(doc, {
-    ...baseOpts,
-    startY: y,
-    margin: { left: 40, right: 40 + gw + 16 },
-    tableWidth: gw,
-    head: [['Earnings', 'Amount (INR)']],
-    body: earnRows,
-    foot: [['Total Earnings', formatINR2(row.totalEarnings)]],
-  });
-  const y1 = getLastTableY(doc);
-
-  autoTable(doc, {
-    ...baseOpts,
-    startY: y,
-    margin: { left: 40 + gw + 16, right: 40 },
-    tableWidth: gw,
-    head: [['Deductions', 'Amount (INR)']],
-    body: deductRows,
-    foot: [['Total Deductions', formatINR2(row.totalDeductions)]],
-  });
-  y = Math.max(y1, getLastTableY(doc)) + 20;
-
-  doc.setFillColor(...ACCENT);
-  doc.roundedRect(40, y, W - 80, 48, 4, 4, 'F');
-  doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(17);
-  doc.text('Net Payable', 56, y + 30);
-  doc.text(`INR ${formatINR2(row.netPay)}`, W - 56, y + 30, { align: 'right' });
+  doc.setFontSize(16);
+  doc.setTextColor(...INK);
+  doc.text(settings.companyName || 'Company', headerX, 57);
 
-  y += 66;
-  doc.setTextColor(71, 85, 105);
-  doc.setFont('helvetica', 'italic');
-  doc.setFontSize(9.5);
-  doc.text(
-    `Amount in words: ${row.netPay < 0 ? 'Minus ' : ''}Rupees ${amountInWords(row.netPay)} only`,
-    40,
-    y
-  );
-
-  if (row.expenses.length > 0 && y < H - 170) {
-    y += 20;
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(9.5);
-    doc.setTextColor(...PRIMARY);
-    doc.text('Itemized Adjustments in This Cycle', 40, y);
-    autoTable(doc, {
-      startY: y + 8,
-      margin: { left: 40, right: 40 },
-      theme: 'striped',
-      styles: { fontSize: 8.5, cellPadding: 4.5, textColor: [30, 41, 59] },
-      headStyles: { fillColor: [71, 85, 105], textColor: [255, 255, 255] },
-      head: [['Date', 'Type', 'Details', 'Amount (INR)']],
-      body: row.expenses.map((ex) => [
-        formatDDMMYYYY(ex.date),
-        ex.type,
-        ex.note || '-',
-        formatINR2(ex.amount),
-      ]),
-      columnStyles: { 3: { halign: 'right' } },
-    });
-    y = getLastTableY(doc) + 12;
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.5);
+  doc.setTextColor(...SLATE);
+  if (settings.address) {
+    const addrLines = doc.splitTextToSize(settings.address, W - headerX - 200) as string[];
+    doc.text(addrLines.slice(0, 3), headerX, 71);
+  } else {
+    doc.text('Payroll & Human Resources Department', headerX, 71);
   }
 
-  if (row.paymentMode || row.reference) {
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(9);
-    doc.setTextColor(71, 85, 105);
-    doc.text(
-      `Payment Details: ${row.paymentMode || '-'}${row.reference ? `  |  Ref: ${row.reference}` : ''}`,
-      40,
-      Math.min(H - 60, y + 16)
-    );
-  }
+  // Right title block (clean typographic hierarchy, no garish pill box)
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(18);
+  doc.setTextColor(...INK);
+  doc.text('Salary Slip', W - M, 55, { align: 'right' });
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10);
+  doc.setTextColor(...SLATE);
+  doc.text(monthLabel(row.cycleMonth), W - M, 70, { align: 'right' });
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8);
-  doc.setTextColor(100, 116, 139);
+  doc.setTextColor(...MUTED);
+  doc.text(`Cycle: ${cycle.label}`, W - M, 83, { align: 'right' });
+
+  // Strong section divider under header
+  doc.setDrawColor(...INK);
+  doc.setLineWidth(1.2);
+  doc.line(M, 102, W - M, 102);
+
+  // Employee & Pay Details 2-column structured table
+  let y = 118;
+  const doj = row.employee.joiningDate ? formatDDMMYYYY(row.employee.joiningDate) : '-';
+  const payStatusText =
+    row.status === 'Paid'
+      ? `Paid${row.paidDate ? ` (${formatDDMMYYYY(row.paidDate)})` : ''}`
+      : 'Pending';
+
+  autoTable(doc, {
+    startY: y,
+    margin: { left: M, right: M },
+    theme: 'grid',
+    styles: {
+      fontSize: 8.8,
+      cellPadding: { top: 6, right: 8, bottom: 6, left: 8 },
+      lineColor: LINE,
+      lineWidth: 0.5,
+      textColor: INK,
+      valign: 'middle',
+    },
+    columnStyles: {
+      0: { fillColor: SOFT, fontStyle: 'bold', textColor: SLATE, cellWidth: 98 },
+      1: { cellWidth: CW / 2 - 98 },
+      2: { fillColor: SOFT, fontStyle: 'bold', textColor: SLATE, cellWidth: 98 },
+      3: { cellWidth: CW / 2 - 98 },
+    },
+    body: [
+      ['Employee Name', row.employee.name, 'Employee ID', row.employee.code],
+      ['Designation', row.employee.role || '-', 'Department', row.employee.dept || '-'],
+      ['Date of Joining', doj, 'Pay Period', cycle.label],
+      ['Days in Cycle', `${row.daysInCycle} days`, 'Paid Days', `${row.paidDays} days`],
+      [
+        'Payment Status',
+        payStatusText,
+        'Payment Mode',
+        row.status === 'Paid' ? row.paymentMode || '-' : '-',
+      ],
+    ],
+    didParseCell(hook) {
+      if (hook.row.index === 4 && hook.column.index === 1) {
+        hook.cell.styles.fontStyle = 'bold';
+        hook.cell.styles.textColor = row.status === 'Paid' ? PAID_GREEN : PENDING_AMBER;
+      }
+    },
+  });
+
+  y = getLastTableY(doc) + 16;
+
+  // Attendance Summary Ledger Strip
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.5);
+  doc.setTextColor(...SLATE);
+  doc.text('Attendance Summary', M, y);
+
+  autoTable(doc, {
+    startY: y + 6,
+    margin: { left: M, right: M },
+    theme: 'grid',
+    styles: {
+      fontSize: 9,
+      cellPadding: { top: 6, right: 6, bottom: 6, left: 6 },
+      lineColor: LINE,
+      lineWidth: 0.5,
+      halign: 'center',
+      textColor: INK,
+    },
+    headStyles: {
+      fillColor: SOFT,
+      textColor: SLATE,
+      fontStyle: 'bold',
+      fontSize: 8,
+    },
+    bodyStyles: {
+      fontStyle: 'bold',
+      fontSize: 10,
+    },
+    head: [['Present', 'Permission', 'Half Day', 'Week Off', 'Holidays', 'Absent (LOP)', 'Paid Days']],
+    body: [
+      [
+        String(row.presentDays),
+        String(row.permissionDays),
+        String(row.halfDays),
+        String(row.weekOffDays),
+        String(row.holidayDays),
+        String(slip.absentDays),
+        String(row.paidDays),
+      ],
+    ],
+    didParseCell(hook) {
+      if (hook.section === 'body' && hook.column.index === 5 && slip.absentDays > 0) {
+        hook.cell.styles.textColor = [153, 27, 27];
+      }
+      if (hook.section === 'body' && hook.column.index === 6) {
+        hook.cell.styles.textColor = PAID_GREEN;
+      }
+    },
+  });
+
+  y = getLastTableY(doc) + 22;
+
+  // Combined Earnings & Deductions aligned 4-column corporate table
+  const halfW = CW / 2;
+  const amtColW = 92;
+  const labelColW = halfW - amtColW;
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.5);
+  doc.setTextColor(...SLATE);
+  doc.text('Salary Breakdown (in INR)', M, y);
+
+  autoTable(doc, {
+    startY: y + 6,
+    margin: { left: M, right: M },
+    theme: 'grid',
+    styles: {
+      fontSize: 9.5,
+      cellPadding: { top: 9, right: 10, bottom: 9, left: 10 },
+      lineColor: LINE,
+      lineWidth: 0.5,
+      textColor: INK,
+      valign: 'middle',
+    },
+    headStyles: {
+      fillColor: INK,
+      textColor: WHITE,
+      fontStyle: 'bold',
+      fontSize: 9,
+      cellPadding: { top: 8, right: 10, bottom: 8, left: 10 },
+    },
+    footStyles: {
+      fillColor: SOFT,
+      textColor: INK,
+      fontStyle: 'bold',
+      fontSize: 9.5,
+      cellPadding: { top: 9, right: 10, bottom: 9, left: 10 },
+    },
+    columnStyles: {
+      0: { cellWidth: labelColW, halign: 'left' },
+      1: { cellWidth: amtColW, halign: 'right' },
+      2: { cellWidth: labelColW, halign: 'left' },
+      3: { cellWidth: amtColW, halign: 'right' },
+    },
+    head: [['Earnings', 'Amount (INR)', 'Deductions', 'Amount (INR)']],
+    body: [
+      [
+        'Basic Salary',
+        formatINR2(slip.basicSalary),
+        `Loss of Pay (Absent · ${slip.absentDays} ${slip.absentDays === 1 ? 'day' : 'days'})`,
+        formatINR2(slip.absentCut),
+      ],
+    ],
+    foot: [
+      [
+        'Gross Earnings',
+        formatINR2(slip.grossEarnings),
+        'Total Deductions',
+        formatINR2(slip.totalDeductions),
+      ],
+    ],
+    didParseCell(hook) {
+      if (hook.column.index === 1 || hook.column.index === 3) {
+        hook.cell.styles.halign = 'right';
+      }
+      if (hook.section === 'body' && hook.column.index === 3 && slip.absentCut > 0) {
+        hook.cell.styles.textColor = [153, 27, 27];
+      }
+    },
+  });
+
+  y = getLastTableY(doc) + 20;
+
+  // Net Payable authoritative dark slate banner
+  doc.setFillColor(...INK);
+  doc.roundedRect(M, y, CW, 56, 3, 3, 'F');
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(13);
+  doc.setTextColor(...WHITE);
+  doc.text('Net Payable', M + 18, y + 26);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.2);
+  doc.setTextColor(203, 213, 225);
+  doc.text('Gross Earnings less Loss of Pay', M + 18, y + 42);
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(18);
+  doc.setTextColor(...WHITE);
+  doc.text(`INR ${formatINR2(slip.netPay)}`, W - M - 18, y + 34, { align: 'right' });
+
+  // Amount in words strip
+  y += 56;
+  doc.setFillColor(...SOFT);
+  doc.setDrawColor(...LINE);
+  doc.setLineWidth(0.5);
+  doc.rect(M, y, CW, 30, 'FD');
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.5);
+  doc.setTextColor(...SLATE);
+  doc.text('Amount in Words:', M + 12, y + 19);
+
+  doc.setFont('helvetica', 'italic');
+  doc.setFontSize(9);
+  doc.setTextColor(...INK);
+  const words = `${slip.netPay < 0 ? 'Minus ' : ''}Rupees ${amountInWords(slip.netPay)} Only`;
+  doc.text(doc.splitTextToSize(words, CW - 108) as string[], M + 96, y + 19);
+
+  y += 52;
+
+  // Payment reference / basis row
+  if (row.reference || row.paidDate) {
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.5);
+    doc.setTextColor(...SLATE);
+    const parts: string[] = [];
+    if (row.paidDate) parts.push(`Disbursed on ${formatDDMMYYYY(row.paidDate)}`);
+    if (row.paymentMode) parts.push(`Mode: ${row.paymentMode}`);
+    if (row.reference) parts.push(`Reference: ${row.reference}`);
+    doc.text(parts.join('   |   '), M, y);
+  }
+
+  // Authorized Signatory block near bottom
+  const sigY = Math.max(y + 42, H - 140);
+  doc.setDrawColor(...LINE);
+  doc.setLineWidth(0.75);
+  doc.line(W - M - 170, sigY, W - M, sigY);
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9);
+  doc.setTextColor(...INK);
+  doc.text(settings.signatory || 'Authorized Signatory', W - M, sigY + 14, { align: 'right' });
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.setTextColor(...MUTED);
+  doc.text(settings.companyName || 'Human Resources', W - M, sigY + 26, { align: 'right' });
+
+  // Quiet corporate footer
+  doc.setDrawColor(...LINE);
+  doc.setLineWidth(0.5);
+  doc.line(M, H - 56, W - M, H - 56);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7.8);
+  doc.setTextColor(...MUTED);
   doc.text(
-    'This is a computer-generated payslip and does not require a physical signature.',
-    W / 2,
-    H - 28,
-    { align: 'center' }
+    `This is a computer-generated salary slip issued by ${settings.companyName || 'the company'}. No physical signature is required.`,
+    M,
+    H - 41
   );
+  doc.text('Confidential  |  Page 1 of 1', W - M, H - 41, { align: 'right' });
+
   return doc;
 }
 

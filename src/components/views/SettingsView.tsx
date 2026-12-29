@@ -15,11 +15,9 @@ import { createStaffAuthAccount, sendUserPasswordReset } from '../../lib/firebas
 import { mapAuthError } from '../../contexts/AuthContext';
 import { useHrData } from '../../contexts/HrDataContext';
 import {
-  formatINR2,
   getCurrentCycleMonth,
   getCycleForMonth,
   getLocalToday,
-  monthLabel,
   shiftMonth,
 } from '../../lib/dates';
 import {
@@ -38,6 +36,7 @@ import {
 } from '../../lib/exports';
 import { parseBackupJson } from '../../lib/backupImport';
 import { HrBackupPayload, MemberAccess, TabId } from '../../types/hr';
+import { PayslipSheet } from '../PayslipSheet';
 import {
   btnDangerGhostCls,
   btnPrimaryCls,
@@ -743,7 +742,7 @@ export function SettingsView() {
 
       {/* Payslip */}
       {sub === 'slip' && (
-        <div className={`${cardCls} p-5 max-w-2xl space-y-4`}>
+        <div className={`${cardCls} p-5 max-w-3xl space-y-5`}>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className={labelCls}>Employee</label>
@@ -772,54 +771,7 @@ export function SettingsView() {
 
           {slipRow ? (
             <>
-              <div className="p-4 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2 text-sm">
-                <div className="flex justify-between font-medium border-b border-slate-200 dark:border-slate-800 pb-2">
-                  <span>{slipRow.employee.name} ({slipRow.employee.code})</span>
-                  <span className="text-xs text-slate-500">{monthLabel(slipMonth)}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Basic Salary</span>
-                  <span className="font-mono tabular-nums">₹{formatINR2(slipRow.basicSalary)}</span>
-                </div>
-                {slipRow.bonus > 0 && (
-                  <div className="flex justify-between text-emerald-700 dark:text-emerald-400">
-                    <span>Bonus</span>
-                    <span className="font-mono tabular-nums">+ ₹{formatINR2(slipRow.bonus)}</span>
-                  </div>
-                )}
-                {slipRow.allowance > 0 && (
-                  <div className="flex justify-between text-emerald-700 dark:text-emerald-400">
-                    <span>Allowance</span>
-                    <span className="font-mono tabular-nums">+ ₹{formatINR2(slipRow.allowance)}</span>
-                  </div>
-                )}
-                <div className="flex justify-between text-rose-700 dark:text-rose-400">
-                  <span>Absent ({slipRow.absentDays} d)</span>
-                  <span className="font-mono tabular-nums">- ₹{formatINR2(slipRow.absentCut)}</span>
-                </div>
-                {slipRow.advance > 0 && (
-                  <div className="flex justify-between text-rose-700 dark:text-rose-400">
-                    <span>Salary advance</span>
-                    <span className="font-mono tabular-nums">- ₹{formatINR2(slipRow.advance)}</span>
-                  </div>
-                )}
-                {slipRow.purchase > 0 && (
-                  <div className="flex justify-between text-rose-700 dark:text-rose-400">
-                    <span>Staff purchases</span>
-                    <span className="font-mono tabular-nums">- ₹{formatINR2(slipRow.purchase)}</span>
-                  </div>
-                )}
-                {slipRow.otherDeduction > 0 && (
-                  <div className="flex justify-between text-rose-700 dark:text-rose-400">
-                    <span>Other deductions</span>
-                    <span className="font-mono tabular-nums">- ₹{formatINR2(slipRow.otherDeduction)}</span>
-                  </div>
-                )}
-                <div className="flex justify-between pt-2 border-t border-slate-200 dark:border-slate-800 font-semibold text-base">
-                  <span>Net Payable</span>
-                  <span className="font-mono tabular-nums">₹{formatINR2(slipRow.netPay)}</span>
-                </div>
-              </div>
+              <PayslipSheet row={slipRow} settings={settings} />
 
               <div className="flex flex-wrap gap-2">
                 <button
