@@ -1,0 +1,6 @@
+{
+  "name": "IBI HR",
+  "description": "HR operations workspace for employees, attendance, leave, holidays, expenses, payroll, hiring, reports, and document generation with real-time cloud sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

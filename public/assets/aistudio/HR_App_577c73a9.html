@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>HR App</title>
+<meta name="claude:search" content="An HR app for managing employees, attendance, leave, expenses, payroll, hiring and reports. Staff records include working hours and week off limits.">
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--tx:#1c2333;--mut:#667085;--bd:#e3e6ec;--ac:#2f5bea;--ok:#0b5d3b;--no:#a4242b;--wa:#b7791f;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12151c;--card:#1b2029;--tx:#e8ebf2;--mut:#98a2b3;--bd:#2c3340;--ac:#7c9bff;--ok:#4cc79a;--no:#ff8a80;--wa:#e8b04a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#12151c;--card:#1b2029;--tx:#e8ebf2;--mut:#98a2b3;--bd:#2c3340;--ac:#7c9bff;--ok:#4cc79a;--no:#ff8a80;--wa:#e8b04a;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:720px;margin:0 auto;padding:16px}
+h1{font-size:20px;margin:4px 0 14px}
+nav{display:flex;gap:6px;margin-bottom:14px;overflow-x:auto}
+nav button{flex:none;white-space:nowrap;padding:10px 12px;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:10px;font:inherit;cursor:pointer}
+nav button.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:10px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.stat{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;text-align:center}
+.stat b{display:block;font-size:24px}.stat span{color:var(--mut);font-size:12px}
+input,select,textarea{width:100%;padding:10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font:inherit;margin-bottom:8px}
+.row{display:flex;gap:8px}.row>*{flex:1}
+.btn{padding:10px 14px;border:0;border-radius:8px;background:var(--ac);color:#fff;font:inherit;cursor:pointer}
+.sm{padding:6px 10px;font-size:13px}.ghost{background:transparent;color:var(--mut);border:1px solid var(--bd)}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.mut{color:var(--mut);font-size:13px}
+.tag{font-size:12px;padding:2px 8px;border-radius:99px;border:1px solid currentColor}
+.Pending{color:var(--wa)}.Approved{color:var(--ok)}.Rejected{color:var(--no)}
+.acts{display:flex;gap:6px;margin-top:8px}table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:6px;border-bottom:1px solid var(--bd)}.sc{overflow-x:auto}textarea{font:inherit}#toast{display:none;position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));background:var(--tx);color:var(--bg);padding:10px 14px;border-radius:10px;text-align:center;z-index:20}.ti{width:96px;margin:0;padding:6px;font-size:13px}.dt td,.dt th{white-space:nowrap}.dt td:first-child,.dt th:first-child{position:sticky;left:0;background:var(--card)}.ab{color:var(--no);font-weight:600}.dw{color:var(--mut)}
+:root{--c-pr:#166534;--c-ab:#991b1b;--c-pm:#1e40af;--c-og:#c2410c;--c-pn:#ffe38a;--c-wo:#e6f6d6}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--c-pr:#14532d;--c-ab:#7f1d1d;--c-pm:#1e3a8a;--c-og:#9a3412;--c-pn:#6b5514;--c-wo:#2f4a2a}}
+:root[data-theme="dark"]{--c-pr:#14532d;--c-ab:#7f1d1d;--c-pm:#1e3a8a;--c-og:#9a3412;--c-pn:#6b5514;--c-wo:#2f4a2a}
+.c-pr{background:var(--c-pr);color:#fff}.c-ab{background:var(--c-ab);color:#fff}.c-pm{background:var(--c-pm);color:#fff}.c-og{background:var(--c-og);color:#fff}.dtw{position:relative}.dtw input[type=date]{position:absolute;left:0;top:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer}.dtw input[type=date]::-webkit-calendar-picker-indicator{position:absolute;left:0;top:0;width:100%;height:100%;opacity:0;cursor:pointer}.dtw input[type=text]{width:100%;cursor:pointer}.c-pr .mut,.c-ab .mut,.c-pm .mut,.c-og .mut{color:#e6efe9}.c-pn{background:var(--c-pn)}.c-wo{background:var(--c-wo)}
+.lg{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.lg span{padding:3px 10px;border-radius:99px;font-size:12px;color:var(--tx)}
+.ib{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border:1px solid var(--bd);border-radius:10px;background:var(--card);color:var(--tx);cursor:pointer;padding:0}
+td.c-pr,td.c-ab,td.c-pn,td.c-wo{color:var(--tx)}
+</style>
+</head>
+<body>
+<main>
+<h1 id="ttl">HR App</h1>
+<nav id="nav"></nav>
+<div id="view"></div>
+<div id="toast"></div>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+var KEY="hr-app-v1",tab="dash",data,FRESH=true;try{FRESH=!localStorage.getItem(KEY)}catch(e){}
+var seed={emps:[{id:1,name:"Priya Raman",role:"Designer",dept:"Product",email:"priya@example.com"},{id:2,name:"Karthik S",role:"Developer",dept:"Engineering",email:"karthik@example.com"}],leaves:[{id:1,emp:2,type:"Casual",from:"2026-12-10",to:"2026-12-11",status:"Pending"}],nid:3};
+function load(){try{var s=localStorage.getItem(KEY);if(s)return JSON.parse(s)}catch(e){}return JSON.parse(JSON.stringify(seed))}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}try{dbSync()}catch(e){}}
+data=load();data.att=data.att||{};data.tm=data.tm||{};data.exp=data.exp||[];data.paid=data.paid||{};initSet();Object.keys(data.att).forEach(function(d){Object.keys(data.att[d]).forEach(function(k){if(data.att[d][k]=="Holiday")data.att[d][k]="Week off"})});data.emps.forEach(function(e){if(!e.code)e.code=nextCode()});data.rec=data.rec||[];data.emps.forEach(function(e){if(e.salary==null)e.salary=0});
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function edept(id){var e=data.emps.filter(function(x){return x.id==id})[0];return e?e.dept:"-"}
+function ename(id){var e=data.emps.filter(function(x){return x.id==id})[0];return e?e.name:"Unknown"}
+function days(a,b){return Math.max(1,Math.round((new Date(b)-new Date(a))/864e5)+1)}
+function nav(){var t=TABS.filter(function(x){return allowed(x[0])});
+document.getElementById("nav").innerHTML=t.map(function(x){return '<button class="'+(tab==x[0]?"on":"")+'" onclick="go(\''+x[0]+'\')">'+x[1]+'</button>'}).join("")}
+function go(t){tab=t;render()}
+function render(){if(GATE){gateView();return}hdr();if(!allowed(tab)){var f0=TABS.filter(function(x){return allowed(x[0])})[0];tab=f0?f0[0]:"dash"}nav();var v=document.getElementById("view"),h="";
+if(tab=="dash"){var p=data.leaves.filter(function(l){return l.status=="Pending"}).length;
+var depts={};data.emps.forEach(function(e){depts[e.dept]=(depts[e.dept]||0)+1});
+h='<div class="grid"><div class="stat"><b>'+data.emps.length+'</b><span>Employees</span></div><div class="stat"><b>'+Object.keys(depts).length+'</b><span>Departments</span></div><div class="stat"><b>'+p+'</b><span>Pending leave</span></div></div><div class="card"><b>By department</b>'+(Object.keys(depts).map(function(d){return '<div class="top mut" style="margin-top:6px"><span>'+esc(d)+'</span><span>'+depts[d]+'</span></div>'}).join("")||'<p class="mut">No employees yet.</p>')+'</div>'}
+if(tab=="emp"){var rl=[],dl=[];data.emps.forEach(function(e){if(rl.indexOf(e.role)<0)rl.push(e.role);if(dl.indexOf(e.dept)<0)dl.push(e.dept)});
+var f1=window.S_fd||"",f2=window.S_fr||"",dlist=function(id,a){return '<datalist id="'+id+'">'+a.map(function(x){return '<option value="'+esc(x)+'">'}).join("")+'</datalist>'};
+var opt=function(a,sel){return a.map(function(x){return '<option'+(x==sel?" selected":"")+'>'+esc(x)+'</option>'}).join("")};
+h='<div class="card"><input id="n" placeholder="Full name"><div class="row"><input id="r" list="rl" placeholder="Role"><input id="d" list="dl" placeholder="Department"></div>'+dlist("rl",rl)+dlist("dl",dl)+'<input id="m" type="email" placeholder="Email"><input id="sl" type="number" placeholder="Monthly salary"><div class="row"><div><div class="mut">Working hours: start</div><input id="ws" type="time"></div><div><div class="mut">Working hours: end</div><input id="we" type="time"></div></div>'+woSel("wo","")+'<button class="btn" onclick="addEmp()">Add employee</button></div>';
+h+='<div class="row"><select onchange="window.S_fd=this.value;render()"><option value="">All departments</option>'+opt(dl,f1)+'</select><select onchange="window.S_fr=this.value;render()"><option value="">All roles</option>'+opt(rl,f2)+'</select></div>';
+h+=data.emps.filter(function(e){return(!f1||e.dept==f1)&&(!f2||e.role==f2)}).map(function(e){
+if(window.S_ed==e.id)return '<div class="card"><b>Edit '+esc(ecode(e))+'</b><input id="ef_n" value="'+esc(e.name)+'"><div class="row"><input id="ef_r" list="rl" value="'+esc(e.role)+'"><input id="ef_d" list="dl" value="'+esc(e.dept)+'"></div>'+'<input id="ef_m" value="'+esc(e.email)+'"><input id="ef_s" type="number" value="'+(e.salary||0)+'"><div class="row"><div><div class="mut">Working hours: start</div><input id="ef_ws" type="time" value="'+(e.ws||"")+'"></div><div><div class="mut">Working hours: end</div><input id="ef_we" type="time" value="'+(e.we||"")+'"></div></div>'+woSel("ef_wo",e.wo)+'<div class="acts"><button class="btn sm" onclick="saveEmp('+e.id+')">Save</button><button class="btn sm ghost" onclick="window.S_ed=0;render()">Cancel</button></div></div>';
+return '<div class="card"><b>'+esc(e.name)+'</b> <span class="mut">'+esc(ecode(e))+'</span><div class="mut">'+esc(e.role)+' · '+esc(e.dept)+'</div><div class="mut">'+esc(e.email)+'</div><div class="mut">Salary: '+(e.salary||0)+' / month</div><div class="mut">Working hours: '+whr(e)+'</div><div class="mut">'+(isAdm(e.dept)||isAcc(e.dept)?"Week off: Monday to Sunday (no limit)":"Week off limit: "+(e.wo?e.wo+" per month":"Not set"))+'</div><div class="acts"><button class="btn sm'+(e.att===false?" ghost":"")+'" onclick="togAtt('+e.id+')">Attendance: '+(e.att===false?"OFF":"ON")+'</button><button class="btn sm ghost" onclick="window.S_ed='+e.id+';render()">Edit</button><button class="btn sm ghost" onclick="delEmp('+e.id+')">Remove</button></div></div>'}).join("")||'<p class="mut">No staff match.</p>'}
+if(tab=="leave"){var o=data.emps.map(function(e){return '<option value="'+e.id+'">'+esc(e.name)+'</option>'}).join("");
+h='<div class="card"><select id="le">'+o+'</select><select id="lt"><option>Week off</option><option>Absent</option></select><div class="row"><input id="lf" type="date"><input id="ll" type="date"></div><button class="btn" onclick="addLeave()">Request leave</button></div>';
+h+=data.leaves.slice().reverse().map(function(l){return '<div class="card"><div class="top"><div><b>'+esc(ename(l.emp))+'</b><div class="mut">'+esc(l.type)+' · '+fd(l.from)+' to '+fd(l.to)+' ('+days(l.from,l.to)+' d)</div></div><span class="tag '+l.status+'">'+l.status+'</span></div>'+(l.status=="Pending"?'<div class="acts"><button class="btn sm" onclick="setL('+l.id+',\'Approved\')">Approve</button><button class="btn sm ghost" onclick="setL('+l.id+',\'Rejected\')">Reject</button></div>':'')+'</div>'}).join("")||'<p class="mut">No leave requests.</p>'}
+var today=new Date().toISOString().slice(0,10);
+if(tab=="att"){h=attPage()}
+if(tab=="aed"){var d1=window.S_d1||td(),d2=window.S_d2||d1,sf=window.S_sf||"";
+h='<div class="card"><b>Edit attendance</b><div class="mut">Change any day, even if it is locked on the Attendance page. Press Save on each card to keep your change.</div><select onchange="window.S_sf=this.value;render()"><option value="">All staff</option>'+empOpts(sf).replace(/^/,"")+'</select><div class="row"><div><div class="mut">From</div><input type="date" value="'+d1+'" onchange="window.S_d1=this.value;if((window.S_d2||this.value)<this.value)window.S_d2=this.value;render()"></div><div><div class="mut">To</div><input type="date" value="'+d2+'" onchange="window.S_d2=this.value;render()"></div></div></div>'+legend()+edRows(sf,d1,d2)}
+if(tab=="pay"){var M=window.pm||curM(),rows=payroll(M),tp=0,tq=0;rows.forEach(function(r){if(r.paid)tp+=r.net;else tq+=r.net});
+h='<div class="card"><input type="month" value="'+M+'" onchange="window.pm=this.value;render()"><div class="mut">Cycle: '+cyc(M).label+'. Daily salary = salary / days in cycle. Absent cut, salary advance and purchases are deducted.</div><div class="top" style="margin-top:8px"><span>Pending: <b>'+Math.round(tq)+'</b></span><span>Paid: <b>'+Math.round(tp)+'</b></span></div></div>'+(rows.map(function(r){return '<div class="card"><div class="top"><div><b>'+esc(r.name)+'</b> <span class="mut">'+esc(r.code)+'</span></div><span class="tag '+(r.paid?"Approved":"Pending")+'">'+(r.paid?"Paid":"Pending")+'</span></div><table style="margin-top:6px"><tr><td>Salary</td><td>'+r.sal+'</td></tr><tr><td>Absent ('+r.ab+' d)</td><td>- '+Math.round(r.cut)+'</td></tr><tr><td>Salary advance</td><td>- '+r.adv+'</td></tr><tr><td>Purchases</td><td>- '+r.pur+'</td></tr><tr><td><b>Net payable</b></td><td><b>'+Math.round(r.net)+'</b></td></tr></table><div class="acts"><button class="btn sm'+(r.paid?" ghost":"")+'" onclick="setPaid(\''+M+'\','+r.id+','+(r.paid?"false":"true")+')">'+(r.paid?"Mark pending":"Mark paid")+'</button><button class="btn sm ghost" onclick="window.le='+r.id+';window.ss=\'slip\';go(\'set\')">Payslip</button></div></div>'}).join("")||'<p class="mut">Add employees first.</p>')}
+if(tab=="exp"){var xo=data.emps.map(function(e){return '<option value="'+e.id+'">'+esc(e.name)+'</option>'}).join("");
+h='<div class="card"><select id="xe">'+xo+'</select><select id="xt"><option value="Advance">Salary advance</option><option value="Purchase">Staff purchase</option></select><input id="xn" placeholder="Item / note (for purchase)"><div class="row"><input id="xa" type="number" placeholder="Amount"><input id="xd" type="date" value="'+today+'"></div><button class="btn" onclick="addExp()">Add</button></div>'+(data.exp.slice().sort(function(p,q){return p.date<q.date?1:-1}).map(function(x){return '<div class="card"><div class="top"><div><b>'+esc(ename(x.emp))+'</b><div class="mut">'+(x.type=="Advance"?"Salary advance":"Staff purchase")+(x.note?" · "+esc(x.note):"")+' · '+fd(x.date)+'</div></div><div><b>'+x.amt+'</b> <button class="btn sm ghost" onclick="delExp('+x.id+')">x</button></div></div></div>'}).join("")||'<p class="mut">No expenses yet.</p>')}
+if(tab=="rec"){h='<div class="card"><input id="cn" placeholder="Candidate name"><input id="cp" placeholder="Position"><button class="btn" onclick="addRec()">Add candidate</button></div>'+(data.rec.map(function(c){return '<div class="card"><div class="top"><div><b>'+esc(c.name)+'</b><div class="mut">'+esc(c.pos)+'</div></div><select style="width:130px;margin:0" onchange="stage('+c.id+',this.value)">'+STG.map(function(s){return '<option'+(s==c.stage?" selected":"")+'>'+s+'</option>'}).join("")+'</select></div><div class="acts">'+(c.stage=="Hired"?'<button class="btn sm" onclick="hire('+c.id+')">Add to employees</button>':'')+'<button class="btn sm ghost" onclick="delRec('+c.id+')">Delete</button></div></div>'}).join("")||'<p class="mut">No candidates yet.</p>')}
+if(tab=="rep"){var R=window.rt||"sheet",F=window.rf||"",M2=window.rm||curM(),ds=[];
+data.emps.forEach(function(e){if(ds.indexOf(e.dept)<0)ds.push(e.dept)});
+h='<div class="card"><select onchange="window.rt=this.value;render()">'+[["sheet","Monthly attendance sheet"],["emp","Employee list"],["leave","Leave report"],["att","Attendance summary"],["pay","Salary details"],["exp","Staff expenses"],["rec","Hiring pipeline"]].map(function(o){return '<option value="'+o[0]+'"'+(o[0]==R?" selected":"")+'>'+o[1]+'</option>'}).join("")+'</select><div class="row"><select onchange="window.rf=this.value;render()"><option value="">All departments</option>'+ds.map(function(d){return '<option'+(d==F?" selected":"")+'>'+esc(d)+'</option>'}).join("")+'</select><input type="month" value="'+M2+'" onchange="window.rm=this.value;render()"></div><div class="mut">Cycle: '+cyc(M2).label+'. Department filter applies where relevant.</div><div class="acts"><button class="btn sm" onclick="dlRep(\'pdf\')">Download PDF</button><button class="btn sm" onclick="dlRep(\'xlsx\')">Download Excel</button></div></div><div class="card sc">'+report(R,F,M2)+'</div>'}
+if(tab=="set"){h=setView(window.ss||"")}
+v.innerHTML=roleBar()+h;fixDates()}
+function togAtt(id){var e=empById(id);if(!e)return;e.att=(e.att===false);save();render()}
+var WDN=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"],WDF=WDN.slice(0,5);
+function isAdm(d){return String(d||"").trim().toLowerCase()=="admin"}
+function addEmp(){var n=document.getElementById("n").value.trim();if(!n)return;data.emps.push({id:data.nid++,name:n,role:document.getElementById("r").value.trim()||"-",dept:document.getElementById("d").value.trim()||"General",email:document.getElementById("m").value.trim()||"-",salary:+document.getElementById("sl").value||0,ws:document.getElementById("ws").value,we:document.getElementById("we").value,wo:+document.getElementById("wo").value||0,code:nextCode()});save();render()}
+function delEmp(id){data.emps=data.emps.filter(function(e){return e.id!=id});data.leaves=data.leaves.filter(function(l){return l.emp!=id});save();render()}
+function addLeave(){var e=document.getElementById("le").value,f=document.getElementById("lf").value,t=document.getElementById("ll").value;if(!e||!f||!t||t<f)return;data.leaves.push({id:data.nid++,emp:+e,type:document.getElementById("lt").value,from:f,to:t,status:"Pending"});save();render()}
+var STG=["Applied","Interview","Offer","Hired","Rejected"];
+function tbl(h,rows){return '<table><tr>'+h.map(function(x){return '<th>'+x+'</th>'}).join("")+'</tr>'+rows.map(function(r){return '<tr>'+r.map(function(x){return '<td>'+esc(x)+'</td>'}).join("")+'</tr>'}).join("")+'</table>'}
+function cyc(M){var y=+M.slice(0,4),mo=+M.slice(5,7),sd=data.set.cs||5,a=Date.UTC(y,mo-1,sd),b=Date.UTC(y,mo,sd-1),ds=[];for(var t=a;t<=b;t+=864e5)ds.push(new Date(t).toISOString().slice(0,10));var f=new Date(a),l=new Date(b);return{dates:ds,label:fd(ds[0])+" to "+fd(ds[ds.length-1])}}
+function fixDates(){document.querySelectorAll("input[type=date]").forEach(function(el){if(el.parentNode.className=="dtw")return;
+var w=document.createElement("div");w.className="dtw";el.parentNode.insertBefore(w,el);
+var d=document.createElement("input");d.type="text";d.readOnly=true;d.className=el.className;d.setAttribute("style",el.getAttribute("style")||"");d.placeholder="DD/MM/YYYY";d.tabIndex=-1;
+function up(){d.value=/^\d{4}-\d\d-\d\d$/.test(el.value)?fd(el.value):""}up();
+w.appendChild(d);w.appendChild(el);el.addEventListener("input",up);el.addEventListener("change",up)})}
+function fd(d){return d.slice(8)+"/"+d.slice(5,7)+"/"+d.slice(0,4)}
+function curM(){var n=new Date(),y=n.getFullYear(),m=n.getMonth()+1;if(n.getDate()<(data.set.cs||5)){m--;if(m<1){m=12;y--}}return y+"-"+("0"+m).slice(-2)}
+function nextCode(){var mx=0;data.emps.forEach(function(e){var m=/(\d+)$/.exec(ecode(e));if(m&&+m[1]>mx)mx=+m[1]});return "IBI-EMP-"+("00"+(mx+1)).slice(-3)}
+function payroll(M){var cy=cyc(M),n=cy.dates.length,a=cy.dates[0],z=cy.dates[n-1];return data.emps.map(function(e){var ab=0;cy.dates.forEach(function(d){var s=e.att===false?"":(data.att[d]||{})[e.id];if(s=="Absent")ab+=1;if(s=="Half day")ab+=0.5});var sal=e.salary||0,cut=sal/n*ab,adv=0,pur=0;data.exp.forEach(function(x){if(x.emp==e.id&&x.date>=a&&x.date<=z){if(x.type=="Advance")adv+=x.amt;else pur+=x.amt}});return{id:e.id,name:e.name,code:ecode(e),sal:sal,ab:ab,cut:cut,adv:adv,pur:pur,net:sal-cut-adv-pur,paid:!!((data.paid[M]||{})[e.id])}})}
+function report(R,F,M){if(R=="sheet")return sheet(M,F);var cy=cyc(M),a=cy.dates[0],z=cy.dates[cy.dates.length-1],E=data.emps.filter(function(e){return !F||e.dept==F}),ids=E.map(function(e){return e.id});
+if(R=="emp")return tbl(["ID","Name","Role","Dept","Salary"],E.map(function(e){return[ecode(e),e.name,e.role,e.dept,e.salary||0]}));
+if(R=="leave")return tbl(["Name","Dept","Type","From","To","Days","Status"],data.leaves.filter(function(l){return ids.indexOf(l.emp)>-1&&l.from<=z&&l.to>=a}).map(function(l){return[ename(l.emp),edept(l.emp),l.type,fd(l.from),fd(l.to),days(l.from,l.to),l.status]}));
+if(R=="att")return tbl(["Name","Dept","Present","Permission","Absent","Half day","Week off"],E.filter(function(e){return e.att!==false}).map(function(e){var c={"Present":0,"Permission":0,"Absent":0,"Half day":0,"Week off":0};cy.dates.forEach(function(d){var s=(data.att[d]||{})[e.id];if(s&&c[s]!=null)c[s]++});return[e.name,e.dept,c["Present"],c["Permission"],c["Absent"],c["Half day"],c["Week off"]]}));
+if(R=="pay")return tbl(["Name","Dept","ID","Salary","Absent days","Absent cut","Advance","Purchase","Net","Status"],payroll(M).filter(function(r){return ids.indexOf(r.id)>-1}).map(function(r){return[r.name,edept(r.id),r.code,r.sal,r.ab,Math.round(r.cut),r.adv,r.pur,Math.round(r.net),r.paid?"Paid":"Pending"]}));
+if(R=="exp")return tbl(["Date","Name","Dept","Type","Details","Amount"],data.exp.filter(function(x){return ids.indexOf(x.emp)>-1&&x.date>=a&&x.date<=z}).sort(function(p,q){return p.date<q.date?-1:1}).map(function(x){return[fd(x.date),ename(x.emp),edept(x.emp),x.type=="Advance"?"Salary advance":"Staff purchase",x.note||"-",x.amt]}));
+return tbl(["Stage","Count"],STG.map(function(s){return[s,data.rec.filter(function(c){return c.stage==s}).length]}))}
+function mark(d,id,s){data.att[d]=data.att[d]||{};if(s)data.att[d][id]=s;else delete data.att[d][id];save();refCell(d,id)}
+function addRec(){var n=document.getElementById("cn").value.trim();if(!n)return;data.rec.push({id:data.nid++,name:n,pos:document.getElementById("cp").value.trim()||"-",stage:"Applied"});save();render()}
+function stage(id,s){data.rec.forEach(function(c){if(c.id==id)c.stage=s});save();render()}
+function delRec(id){data.rec=data.rec.filter(function(c){return c.id!=id});save();render()}
+function hire(id){var c=data.rec.filter(function(x){return x.id==id})[0];if(!c)return;data.emps.push({id:data.nid++,name:c.name,role:c.pos,dept:"General",email:"-",salary:0});delRec(id)}
+function isAcc(d){return String(d||"").trim().toLowerCase()=="accountant"}
+function woLim(e){if(!e||isAdm(e.dept)||isAcc(e.dept))return 0;var n=+e.wo;return n>=1&&n<=5?n:0}
+function cycM(d){var sd=data.set.cs||5,y=+d.slice(0,4),m=+d.slice(5,7),dd=+d.slice(8,10);if(dd<sd){m--;if(m<1){m=12;y--}}return y+"-"+("0"+m).slice(-2)}
+function woCount(id,d){var c=0;cyc(cycM(d)).dates.forEach(function(x){if(x!=d&&(data.att[x]||{})[id]=="Week off")c++});return c}
+function woFix(e,d,s){if(s=="Week off"){var L=woLim(e);if(L&&woCount(e.id,d)>=L)return "Absent"}return s}
+function woSel(id,v){return '<div class="mut">Week off limit per month (1 to 5). Admin and Accountant departments have no limit.</div><select id="'+id+'"><option value="">Not set</option>'+[1,2,3,4,5].map(function(n){return '<option'+(+v==n?" selected":"")+'>'+n+'</option>'}).join("")+'</select>'}
+function whr(e){if(!e.ws||!e.we)return "Not set";var a=e.ws.split(":"),b=e.we.split(":"),m=(b[0]*60+ +b[1])-(a[0]*60+ +a[1]);if(m<0)m+=1440;return t12(e.ws)+" – "+t12(e.we)+" ("+Math.floor(m/60)+":"+("0"+m%60).slice(-2)+" hrs)"}
+function t12(t){if(!t)return "";var a=t.split(":"),h=+a[0],ap=h>=12?"PM":"AM";h=h%12||12;return("0"+h).slice(-2)+":"+a[1]+" "+ap}
+function prng(d,id){var t=(data.tm[d]||{})[id];return t&&t.pf&&t.pt?t12(t.pf)+" – "+t12(t.pt):""}
+function hrs(d,id){var t=(data.tm[d]||{})[id];if(!t||!t.i||!t.o)return"";var a=t.i.split(":"),b=t.o.split(":"),m=(b[0]*60+ +b[1])-(a[0]*60+ +a[1]);if(m<0)m+=1440;if(t.pf&&t.pt){var c0=t.pf.split(":"),c1=t.pt.split(":"),pm=(c1[0]*60+ +c1[1])-(c0[0]*60+ +c0[1]);if(pm<0)pm+=1440;m=Math.max(0,m-pm)}return Math.floor(m/60)+":"+("0"+m%60).slice(-2)}
+function setTm(d,id,k,val){data.tm[d]=data.tm[d]||{};data.tm[d][id]=data.tm[d][id]||{};data.tm[d][id][k]=val;data.att[d]=data.att[d]||{};if(!data.att[d][id]&&data.tm[d][id].i&&data.tm[d][id].o)data.att[d][id]="Present";save();refCell(d,id)}
+function sheet(M,F){var E=data.emps.filter(function(e){return e.att!==false&&(!F||e.dept==F)});if(!E.length)return '<p class="mut">No employees.</p>';
+var P=[],A=[],W=[],Q=[];E.forEach(function(){P.push(0);A.push(0);W.push(0);Q.push(0)});
+var body=cyc(M).dates.map(function(d){return '<tr><td><b>'+fd(d)+' '+dn(d)+'</b></td>'+E.map(function(e,j){var o=stat(d,e.id),h=hrs(d,e.id),c=cls(o),t="-";
+if(o.p){Q[j]++;t=lab(o)}else if(o.s=="Absent"){A[j]++;t="Absent"}else if(o.s=="Week off"){W[j]++;t="Week off"}else if(o.s=="Permission"){P[j]++;t="Perm"+(h?" "+h:"")+(prng(d,e.id)?" ("+prng(d,e.id)+")":"")}else if(o.s=="Present"||o.s=="Half day"){P[j]++;t=(h||"P")+(o.s=="Half day"?" (half)":"")+(prng(d,e.id)?" Perm "+prng(d,e.id):"")}
+return '<td class="'+(c||"dw")+'">'+t+'</td>'}).join("")+'</tr>'}).join("");
+function sm(l,a){return '<tr><td><b>'+l+'</b></td>'+a.map(function(x){return '<td><b>'+x+'</b></td>'}).join("")+'</tr>'}
+return legend()+'<table class="dt"><tr><th>NAME</th>'+E.map(function(e){return '<th>'+esc(e.name)+'</th>'}).join("")+'</tr><tr><th>EMP ID</th>'+E.map(function(e){return '<th>'+esc(ecode(e))+'</th>'}).join("")+'</tr><tr><th>DEPT</th>'+E.map(function(e){return '<th>'+esc(e.dept)+'</th>'}).join("")+'</tr>'+body+sm("PRESENT",P)+sm("ABSENT",A)+sm("WEEK OFF",W)+sm("PENDING",Q)+sm("TOTAL",P.map(function(p,j){return p+A[j]+W[j]}))+'</table>'}
+function ecode(e){return e.code||"IBI-EMP-"+("00"+(data.emps.indexOf(e)+1)).slice(-3)}
+function attPage(){
+if(!data.emps.some(function(e){return e.att!==false}))return '<div class="card"><p class="mut">No staff have attendance ON. Turn it ON in the Employees tab.</p></div>';
+var d=window.A_d||td(),df=window.A_df||"",E=data.emps.filter(function(e){return e.att!==false&&(!df||e.dept==df)}),sid=window.A_sf,depts=[];
+data.emps.forEach(function(e){if(depts.indexOf(e.dept)<0)depts.push(e.dept)});
+if(!E.some(function(e){return e.id==sid}))sid=E.length?E[0].id:"";window.A_sf=sid;
+var s=(data.att[d]||{})[sid]||"",tm=(data.tm[d]||{})[sid]||{},st=window.A_st||"";
+var h='<div class="card"><b>Mark attendance</b>'
++'<div class="mut" style="margin-top:8px">Department</div><select onchange="window.A_df=this.value;window.A_sf=\'\';window.A_st=\'\';render()"><option value="">All staff</option>'+depts.map(function(x){return '<option'+(x==df?' selected':'')+'>'+esc(x)+'</option>'}).join('')+'</select>'
++'<div class="mut">Staff</div><select onchange="window.A_sf=this.value;window.A_st=\'\';render()">'+E.map(function(x){return '<option value="'+x.id+'"'+(x.id==sid?' selected':'')+'>'+esc(x.name)+' ('+esc(ecode(x))+') · '+esc(x.dept)+'</option>'}).join('')+'</select>'
++'<div class="mut">Date</div><input type="date" value="'+d+'" max="'+td()+'" onchange="if(this.value){window.A_d=this.value;window.A_st=\'\';render()}">';
+if(s){
+h+='<div class="'+cls({s:s,p:false})+'" style="padding:10px;border-radius:8px;margin-bottom:8px"><b>'+esc(s)+'</b>';
+if(s=="Present"||s=="Half day"||s=="Permission")h+=' &nbsp; IN: <b>'+esc(tm.i||'-')+'</b> &nbsp; OUT: <b>'+esc(tm.o||'-')+'</b>'+(hrs(d,sid)?' &nbsp; Total: <b>'+hrs(d,sid)+'</b>':'')+(tm.pf?' &nbsp; Permission: <b>'+t12(tm.pf)+' – '+t12(tm.pt)+'</b>':'');
+h+='</div>';
+if((s=="Present"||s=="Half day"||s=="Permission")&&tm.i&&!tm.o){h+='<div class="mut">IN time is locked. Add OUT time when the staff leaves.</div><input type="time" id="aout2"><button class="btn" onclick="aOut()">Save OUT time</button>'}
+else h+='<div class="mut">Locked. To change it, use the Edit attendance tab.</div>';
+if((s=="Present"||s=="Half day"||s=="Permission")&&tm.i&&!tm.pf)h+='<div class="mut" style="margin-top:8px">Permission time (optional)</div><div class="row"><input type="time" id="apf2"><input type="time" id="apt2"></div><button class="btn" onclick="aPerm()">Save permission</button>';
+var pk=d+"_"+sid;if(tm.pf){if(window.A_pe==pk)h+='<div class="mut" style="margin-top:8px">Edit permission time</div><div class="row"><input type="time" id="apf2" value="'+tm.pf+'"><input type="time" id="apt2" value="'+tm.pt+'"></div><div class="acts"><button class="btn sm" onclick="aPerm()">Save</button><button class="btn sm ghost" onclick="window.A_pe=\'\';render()">Cancel</button></div>';else if(window.A_pd==pk)h+='<div class="mut" style="margin-top:8px">Delete this permission time?</div><div class="acts"><button class="btn sm" onclick="aPermDel()">Yes, delete</button><button class="btn sm ghost" onclick="window.A_pd=\'\';render()">Cancel</button></div>';else h+='<div class="acts"><button class="btn sm ghost" onclick="window.A_pe=\''+pk+'\';window.A_pd=\'\';render()">Edit permission</button><button class="btn sm ghost" onclick="window.A_pd=\''+pk+'\';window.A_pe=\'\';render()">Delete permission</button></div>'}
+}else{
+h+='<div class="mut">Status</div><div class="row" style="margin-bottom:8px">'+["Present","Permission","Absent","Week off"].map(function(x){return '<button class="btn'+(st==x?'':' ghost')+'" onclick="window.A_st=\''+x+'\';render()">'+x+'</button>'}).join('')+'</div>';
+if(st=="Present"||st=="Permission")h+='<div class="row"><div><div class="mut">IN time (compulsory)</div><input type="time" id="ain"></div><div><div class="mut">OUT time (optional)</div><input type="time" id="aout"></div></div><div class="row"><div><div class="mut">Permission from '+(st=="Permission"?"(compulsory)":"(optional)")+'</div><input type="time" id="apf"></div><div><div class="mut">Permission to</div><input type="time" id="apt"></div></div>';
+if(st)h+='<button class="btn" onclick="aSave()">Save</button><div class="mut" style="margin-top:6px">After saving, the IN time is locked.</div>';
+}
+h+='</div>';
+h+='<div class="card sc"><b>'+fd(d)+' '+dn(d)+'</b>'+legend()+'<table class="dt"><tr><th>NAME</th><th>DEPT</th><th>STATUS</th><th>IN</th><th>OUT</th><th>PERMISSION</th><th>TOTAL</th></tr>'+E.map(function(e){var o=stat(d,e.id),t=(data.tm[d]||{})[e.id]||{};return '<tr onclick="window.A_sf='+e.id+';window.A_st=\'\';render()" style="cursor:pointer"><td>'+esc(e.name)+'</td><td>'+esc(e.dept)+'</td><td class="'+(cls(o)||'dw')+'">'+(o.s?esc(lab(o)):'-')+'</td><td>'+esc(t.i||'-')+'</td><td>'+esc(t.o||'-')+'</td><td>'+(prng(d,e.id)||'-')+'</td><td>'+(hrs(d,e.id)||'-')+'</td></tr>'}).join('')+'</table></div>';
+return h}
+function aSave(){var d=window.A_d||td(),id=window.A_sf,st=window.A_st;
+if(!id){toast("Select staff");return}if(!st){toast("Select Present, Absent or Week off");return}
+if((data.att[d]||{})[id]){toast("Already saved and locked");return}var wm="";if(st=="Week off"){var ee=empById(id),r0=woFix(ee,d,st);if(r0!=st){st=r0;wm="Week off limit reached ("+woLim(ee)+" per month). Marked Absent."}}
+if(st=="Present"||st=="Permission"){var i=document.getElementById("ain").value,o=document.getElementById("aout").value,pf=document.getElementById("apf").value,pt=document.getElementById("apt").value;
+if(!i){toast("IN time is compulsory");return}if((pf&&!pt)||(!pf&&pt)||(st=="Permission"&&!pf)){toast("Enter permission From and To time");return}
+data.tm[d]=data.tm[d]||{};data.tm[d][id]={i:i,o:o,pf:pf,pt:pt}}
+data.att[d]=data.att[d]||{};data.att[d][id]=st;save();window.A_st="";toast(wm||"Saved and locked");render()}
+function aPerm(){var d=window.A_d||td(),id=window.A_sf,f=document.getElementById("apf2").value,t=document.getElementById("apt2").value;if(!f||!t){toast("Enter permission From and To time");return}var x=(data.tm[d]||{})[id];if(!x||!x.i){toast("IN time missing");return}x.pf=f;x.pt=t;window.A_pe="";save();toast("Permission saved");render()}
+function aPermDel(){var d=window.A_d||td(),id=window.A_sf,x=(data.tm[d]||{})[id];if(!x)return;x.pf="";x.pt="";if((data.att[d]||{})[id]=="Permission")data.att[d][id]="Present";window.A_pd="";save();toast("Permission deleted");render()}
+function aOut(){var d=window.A_d||td(),id=window.A_sf,o=document.getElementById("aout2").value;
+if(!o){toast("Enter OUT time");return}
+var t=(data.tm[d]||{})[id];if(!t||!t.i){toast("IN time missing");return}
+t.o=o;save();toast("OUT time saved");render()}
+function attGrid(M){var E=data.emps;if(!E.length)return '<p class="mut">Add employees first.</p>';
+var o='<table class="dt"><tr><th>NAME</th>'+E.map(function(e){return '<th>'+esc(e.name)+'</th>'}).join("")+'</tr><tr><th>EMP ID</th>'+E.map(function(e){return '<th>'+esc(ecode(e))+'</th>'}).join("")+'</tr>';
+cyc(M).dates.forEach(function(d){var tm=data.tm[d]||{},cs=E.map(function(e){return stat(d,e.id)});
+function cell(e,i,html){return '<td class="'+cls(cs[i])+'" data-k="'+d+'|'+e.id+'">'+html+'</td>'}
+function ti(e,i,k){return cell(e,i,'<input type="time" class="ti" '+(cs[i].s?'disabled ':'')+'value="'+((tm[e.id]||{})[k]||"")+'" onchange="setTm(\''+d+'\','+e.id+',\''+k+'\',this.value)">')}
+o+='<tr><td><b>'+fd(d)+' '+dn(d)+'</b> IN</td>'+E.map(function(e,i){return ti(e,i,"i")}).join("")+'</tr>';
+o+='<tr><td>OUT</td>'+E.map(function(e,i){return ti(e,i,"o")}).join("")+'</tr>';
+o+='<tr><td>TOTAL</td>'+E.map(function(e,i){return cell(e,i,'<span id="t_'+d+'_'+e.id+'">'+(hrs(d,e.id)||"0:00")+'</span>')}).join("")+'</tr>';
+o+='<tr><td>P/W</td>'+E.map(function(e,i){var c=cs[i];return cell(e,i,c.p?'<span>'+lab(c)+'</span>':'<select class="ti" '+(c.s?'disabled ':'')+'id="s_'+d+'_'+e.id+'" onchange="mark(\''+d+'\','+e.id+',this.value)"><option value=""></option>'+["Present","Absent","Half day","Week off"].map(function(x){return '<option'+(x==c.s?" selected":"")+'>'+x+'</option>'}).join("")+'</select>')}).join("")+'</tr>'});
+return o+'</table>'}
+function loadIBI(){var N=["PRAVEEN KUMAR M","VINITH","PRAVIN KUMAR","SHIBHU","SAI","SANTHOSH","VISHAL","THARIF"];N.forEach(function(n,i){if(!data.emps.some(function(e){return e.name==n}))data.emps.push({id:data.nid++,name:n,role:"Staff",dept:"General",email:"-",salary:0,code:"IBI-EMP-"+("00"+(i+1)).slice(-3)})});save();render()}
+function dn(d){return["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][new Date(d+"T00:00:00Z").getUTCDay()]}
+function td(){return new Date().toISOString().slice(0,10)}
+function toast(m){var t=document.getElementById("toast");t.textContent=m;t.style.display="block";setTimeout(function(){t.style.display="none"},3500)}
+function initSet(){data.set=data.set||{};var D={cs:5,co:"",addr:"",sign:"",wt:"Dear {name},\n\nWelcome to {company}! We are happy to have you join us as {role}. Your Employee ID is {id}.\n\nWe wish you a great journey with us.\n\nWarm regards,\n{signatory}\n{company}",ot:"Date: {date}\n\nDear {name},\n\nWe are pleased to offer you the position of {role} at {company}, with effect from {joining}. Your monthly salary will be Rs. {salary}.\n\nPlease sign and return a copy of this letter as your acceptance.\n\nSincerely,\n{signatory}\n{company}"};for(var k in D)if(data.set[k]==null)data.set[k]=D[k];if(!data.set.perm)data.set.perm={pin:"",role:"Admin",roles:{Manager:["dash","emp","att","aed","leave","exp","rec","rep"],Staff:["att","leave"]}}}
+async function saveFile(name,blob){try{var d=typeof claude!="undefined"?await claude.use("downloads"):null;if(!d){toast("Download is not available here");return}await d.save({filename:name,data:blob})}catch(e){if(!e||e.code!="declined")toast("Could not save the file")}}
+function tblRows(){var t=document.querySelector("#view .sc table");if(!t)return[];return Array.prototype.map.call(t.rows,function(r){return Array.prototype.map.call(r.cells,function(c){return c.textContent})})}
+function mkPdf(title,rows,name){if(!window.jspdf){toast("PDF tool did not load");return}var w=rows[0].length,doc=new jspdf.jsPDF({orientation:w>6?"landscape":"portrait",unit:"pt",format:"a4"}),L=data.set.logo,x=30;if(L){var lh=24,lw=lh*L.w/L.h;doc.addImage(L.d,"PNG",30,14,lw,lh);x=30+lw+8}doc.setFontSize(12);doc.text(title,x,32);doc.autoTable({startY:48,head:[rows[0]],body:rows.slice(1),styles:{fontSize:w>8?6.5:9,cellPadding:3},headStyles:{fillColor:[47,91,234]},didParseCell:function(h){if(h.section!="body")return;var t=String(h.cell.raw).trim(),c=null;if(/Pending/.test(t))c=t[0]=="A"?[255,227,138]:[230,246,214];else if(t=="Absent")c=[247,198,193];else if(t=="Week off")c=[230,246,214];else if(/^\d+:\d\d/.test(t)||t=="P")c=[185,233,200];if(c)h.cell.styles.fillColor=c}});saveFile(name+".pdf",doc.output("arraybuffer"))}
+function mkXlsx(rows,name,sn){if(!window.XLSX){toast("Excel tool did not load");return}var r2=rows.map(function(r){return r.map(function(c){return /^-?\d+(\.\d+)?$/.test(c)?+c:c})}),wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(r2),sn||"Report");saveFile(name+".xlsx",XLSX.write(wb,{type:"array",bookType:"xlsx"}))}
+function dlRep(k){var rows=tblRows();if(!rows.length){toast("Nothing to download");return}var R=window.rt||"sheet",M=window.rm||curM(),RT={sheet:"Monthly attendance sheet",emp:"Employee list",leave:"Leave report",att:"Attendance summary",pay:"Salary details",exp:"Staff expenses",rec:"Hiring pipeline"},nm="report-"+R+"-"+M;if(k=="pdf")mkPdf((data.set.co||"HR")+" | "+RT[R]+" | "+cyc(M).label,rows,nm);else mkXlsx(rows,nm,RT[R].slice(0,30))}
+function fill(t,e){var st=data.set;return t.replace(/\{name\}/g,function(){return e.name}).replace(/\{role\}/g,function(){return e.role}).replace(/\{id\}/g,ecode(e)).replace(/\{salary\}/g,e.salary||0).replace(/\{company\}/g,function(){return st.co||"Company"}).replace(/\{date\}/g,fd(td())).replace(/\{joining\}/g,fd(window.lj||td())).replace(/\{signatory\}/g,function(){return st.sign||""})}
+function curEmp(){var id=window.le||(data.emps[0]&&data.emps[0].id);return data.emps.filter(function(x){return x.id==id})[0]}
+function empOpts(sel){return data.emps.map(function(x){return '<option value="'+x.id+'"'+(x.id==sel?" selected":"")+'>'+esc(x.name)+'</option>'}).join("")}
+function slipRows(r){return[["Description","Amount"],["Salary",r.sal],["Absent ("+r.ab+(r.ab==1?" day)":" days)")+"","- "+inr2(r.cut)],["Net pay",inr2(r.sal-r.cut)],["Status",r.paid?"Paid":"Pending"]]}
+function dlSlip(){var e=curEmp();if(!e||!window.jspdf){toast(e?"PDF tool did not load":"Add an employee first");return}var M=window.pm||curM(),r=payroll(M).filter(function(x){return x.id==e.id})[0];saveFile("payslip-"+r.code+"-"+M+".pdf",buildSlip(e,M).output("arraybuffer"))}
+function inr(n){return Number(Math.round(n)).toLocaleString("en-IN")}
+function words(n){n=Math.abs(Math.round(n));if(!n)return "Zero";var a=["","One","Two","Three","Four","Five","Six","Seven","Eight","Nine","Ten","Eleven","Twelve","Thirteen","Fourteen","Fifteen","Sixteen","Seventeen","Eighteen","Nineteen"],b=["","","Twenty","Thirty","Forty","Fifty","Sixty","Seventy","Eighty","Ninety"];function two(x){return x<20?a[x]:b[Math.floor(x/10)]+(x%10?" "+a[x%10]:"")}function three(x){return(x>99?a[Math.floor(x/100)]+" Hundred"+(x%100?" ":""):"")+(x%100?two(x%100):"")}var o=[],c=Math.floor(n/10000000),l=Math.floor(n/100000)%100,t=Math.floor(n/1000)%100,h=n%1000;if(c)o.push(three(c)+" Crore");if(l)o.push(two(l)+" Lakh");if(t)o.push(two(t)+" Thousand");if(h)o.push(three(h));return o.join(" ")}
+function letterhead(doc,st){var W=doc.internal.pageSize.getWidth(),x=48,L=st.logo;doc.setFillColor(47,91,234);doc.rect(0,0,W,8,"F");
+if(L){var lh=46,lw=Math.min(lh*L.w/L.h,130);doc.addImage(L.d,"PNG",48,26,lw,lh);x=48+lw+14}
+doc.setFont("helvetica","bold");doc.setFontSize(17);doc.setTextColor(25,35,60);doc.text(st.co||"Company",x,46);
+doc.setFont("helvetica","normal");doc.setFontSize(9);doc.setTextColor(100,110,130);if(st.addr)doc.text(doc.splitTextToSize(st.addr,W-x-48),x,62);
+doc.setDrawColor(47,91,234);doc.setLineWidth(1);doc.line(48,86,W-48,86);doc.setTextColor(0,0,0);doc.setFont("helvetica","normal");return 104}
+function docFooter(doc,st){var W=doc.internal.pageSize.getWidth(),H=doc.internal.pageSize.getHeight(),n=doc.internal.getNumberOfPages();for(var i=1;i<=n;i++){doc.setPage(i);doc.setDrawColor(210,214,224);doc.setLineWidth(.5);doc.line(48,H-46,W-48,H-46);doc.setFont("helvetica","normal");doc.setFontSize(8);doc.setTextColor(120,128,145);doc.text("This is a computer generated document.",48,H-32);doc.text((st.co||"")+"  |  Page "+i+" of "+n,W-48,H-32,{align:"right"})}doc.setTextColor(0,0,0)}
+function slipInfo(e,M){var r=payroll(M).filter(function(x){return x.id==e.id})[0],cy=cyc(M),n=cy.dates.length,c={pr:0,wo:0,ab:0,hd:0};cy.dates.forEach(function(d){var s=(data.att[d]||{})[e.id];if(e.att===false)return;if(s=="Present"||s=="Permission")c.pr++;else if(s=="Week off")c.wo++;else if(s=="Absent")c.ab++;else if(s=="Half day")c.hd++});
+var ex=data.exp.filter(function(x){return x.emp==e.id&&cy.dates.indexOf(x.date)>-1}).sort(function(p,q){return p.date<q.date?-1:1});return{r:r,n:n,c:c,ex:ex,paid:n-r.ab}}
+function inr2(n){return Number(n).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2})}
+function monthName(M){return new Date(Date.UTC(+M.slice(0,4),+M.slice(5,7)-1,1)).toLocaleString("en-US",{month:"long",year:"numeric",timeZone:"UTC"})}
+function buildSlip(e,M){var st=data.set,I=slipInfo(e,M),r=I.r,net=r.sal-r.cut,NV=[11,58,110],LB=[233,240,251],doc=new jspdf.jsPDF({unit:"pt",format:"a4"}),W=doc.internal.pageSize.getWidth(),H=doc.internal.pageSize.getHeight(),x=40,L=st.logo;
+if(L){var lh=50,lw=Math.min(lh*L.w/L.h,130);doc.addImage(L.d,"PNG",40,30,lw,lh);x=40+lw+16}
+doc.setFont("helvetica","bold");doc.setFontSize(19);doc.setTextColor(NV[0],NV[1],NV[2]);doc.text(st.co||"Company",x,52);
+doc.setFont("helvetica","italic");doc.setFontSize(9.5);doc.setTextColor(70,80,100);if(st.addr)doc.text(doc.splitTextToSize(st.addr,W-x-250),x,68);
+doc.setFillColor(NV[0],NV[1],NV[2]);doc.roundedRect(W-232,28,192,56,5,5,"F");doc.setTextColor(255,255,255);doc.setFont("helvetica","bold");doc.setFontSize(22);doc.text("PAY SLIP",W-136,53,{align:"center"});doc.setFontSize(9);doc.setFont("helvetica","normal");doc.text("For the Month of "+monthName(M),W-136,72,{align:"center"});
+doc.setDrawColor(NV[0],NV[1],NV[2]);doc.setLineWidth(1.5);doc.line(40,98,W-40,98);doc.setTextColor(0,0,0);
+var y=124,half=(W-80)/2;function kv(label,val,cx,cy){doc.setFont("helvetica","bold");doc.setFontSize(10);doc.setTextColor(20,30,50);doc.text(label,cx,cy);doc.text(":",cx+92,cy);doc.setFont("helvetica","normal");doc.setTextColor(40,48,65);doc.text(String(val),cx+102,cy)}
+kv("Employee Name",e.name,40,y);kv("Employee ID",ecode(e),40,y+20);kv("Designation",e.role||"-",40,y+40);kv("Department",e.dept||"-",40,y+60);
+doc.setDrawColor(150,160,180);doc.setLineWidth(.8);doc.line(W/2,y-12,W/2,y+68);
+kv("Pay Period",cyc(M).label,W/2+16,y);kv("Days in Cycle",I.n,W/2+16,y+20);kv("Paid Days",I.paid,W/2+16,y+40);kv("Payment Status",r.paid?"Paid":"Pending",W/2+16,y+60);
+y+=84;var bw=(W-80-30)/4,bx=[["Present",I.c.pr],["Week Off",I.c.wo],["Absent",I.c.ab+I.c.hd*0.5],["Paid Days",I.paid]];
+bx.forEach(function(b,i){var X=40+i*(bw+10);doc.setFillColor(LB[0],LB[1],LB[2]);doc.roundedRect(X,y,bw,42,4,4,"F");doc.setFont("helvetica","bold");doc.setFontSize(16);doc.setTextColor(NV[0],NV[1],NV[2]);doc.text(String(b[1]),X+bw/2,y+19,{align:"center"});doc.setFont("helvetica","normal");doc.setFontSize(8.5);doc.setTextColor(70,80,100);doc.text(b[0],X+bw/2,y+33,{align:"center"})});
+y+=58;var gw=(W-80-16)/2,base={theme:"grid",styles:{fontSize:10.5,cellPadding:7,lineColor:[200,214,235],lineWidth:.5,textColor:[25,35,55]},headStyles:{fillColor:NV,textColor:255,fontStyle:"bold"},footStyles:{fillColor:[207,227,251],textColor:NV,fontStyle:"bold"},alternateRowStyles:{fillColor:LB},columnStyles:{1:{halign:"right",cellWidth:90}},didParseCell:function(h){if(h.column.index==1)h.cell.styles.halign="right"}};
+doc.autoTable(Object.assign({},base,{startY:y,margin:{left:40,right:40+gw+16},tableWidth:gw,head:[["Earnings","Amount (INR)"]],body:[["Basic Salary",inr2(r.sal)]],foot:[["Total Earnings",inr2(r.sal)]]}));var y1=doc.lastAutoTable.finalY;
+doc.autoTable(Object.assign({},base,{startY:y,margin:{left:40+gw+16,right:40},tableWidth:gw,head:[["Deductions","Amount (INR)"]],body:[["Absent ("+r.ab+(r.ab==1?" day)":" days)"),inr2(r.cut)]],foot:[["Total Deductions",inr2(r.cut)]]}));y=Math.max(y1,doc.lastAutoTable.finalY)+22;
+doc.setFillColor(NV[0],NV[1],NV[2]);doc.roundedRect(40,y,W-80,50,5,5,"F");doc.setTextColor(255,255,255);doc.setFont("helvetica","bold");doc.setFontSize(20);doc.text("Net Pay",56,y+32);doc.text(inr2(net),W-56,y+33,{align:"right"});
+doc.setTextColor(60,68,85);doc.setFont("helvetica","italic");doc.setFontSize(10);doc.text("Amount in words: Rupees "+words(net)+" only",40,y+72);
+doc.setDrawColor(NV[0],NV[1],NV[2]);doc.setLineWidth(1);doc.line(40,y+90,W-40,y+90);doc.setFontSize(11);doc.setTextColor(40,48,65);doc.text("Thank you for being a valued part of our team!",40,y+110);doc.text("- "+(st.co||"Company"),40,y+127);
+doc.setFont("helvetica","normal");doc.setFontSize(8);doc.setTextColor(120,128,145);doc.text("This is a computer generated document.",W/2,H-30,{align:"center"});doc.setTextColor(0,0,0);return doc}
+function letterText(S,e){var st=data.set;return fill(S=="offer"?st.ot:st.wt,e).replace(/^\s*Date:[^\n]*\n+/,"")}
+function letterSub(S,e){var st=data.set;return S=="offer"?"Offer of Employment - "+(e.role||"Position"):"Welcome to "+(st.co||"the team")}
+function buildLetter(S,e){var st=data.set,of=S=="offer",doc=new jspdf.jsPDF({unit:"pt",format:"a4"}),W=doc.internal.pageSize.getWidth(),H=doc.internal.pageSize.getHeight(),y=letterhead(doc,st);
+doc.setFont("helvetica","normal");doc.setFontSize(10);doc.setTextColor(90,98,115);doc.text("Ref: "+(of?"OFFER":"WELCOME")+"/"+ecode(e)+"/"+td().slice(0,4),48,y+12);doc.text("Date: "+fd(td()),W-48,y+12,{align:"right"});doc.setTextColor(0,0,0);y+=40;
+doc.setFont("helvetica","bold");doc.setFontSize(11);doc.text("To,",48,y);doc.text(e.name,48,y+15);doc.setFont("helvetica","normal");doc.text((e.role||"")+(e.dept?", "+e.dept:""),48,y+30);y+=58;
+doc.setFont("helvetica","bold");doc.setFontSize(12);doc.text("Subject: "+letterSub(S,e),48,y);var tw=doc.getTextWidth("Subject: "+letterSub(S,e));doc.setLineWidth(.6);doc.setDrawColor(25,35,60);doc.line(48,y+3,48+tw,y+3);y+=26;
+if(of){doc.autoTable({startY:y,theme:"grid",margin:{left:48,right:48},styles:{fontSize:10,cellPadding:5,lineColor:[221,225,235],lineWidth:.5},columnStyles:{0:{fillColor:[238,241,250],fontStyle:"bold",cellWidth:140}},body:[["Position",e.role||"-"],["Department",e.dept||"-"],["Date of joining",fd(window.lj||td())],["Monthly salary","Rs. "+inr(e.salary||0)],["Working hours",whr(e)]]});y=doc.lastAutoTable.finalY+26}
+doc.setFont("helvetica","normal");doc.setFontSize(11);var lines=doc.splitTextToSize(letterText(S,e),W-96);for(var i=0;i<lines.length;i++){if(y>H-90){doc.addPage();y=letterhead(doc,st)+10}doc.text(lines[i],48,y);y+=16}
+if(of){if(y>H-150){doc.addPage();y=letterhead(doc,st)+10}y+=18;doc.setFont("helvetica","bold");doc.setFontSize(10);doc.text("Acceptance",48,y);doc.setFont("helvetica","normal");doc.text("I accept the above offer of employment.",48,y+15);doc.setDrawColor(150,158,175);doc.line(48,y+52,230,y+52);doc.line(W-230,y+52,W-48,y+52);doc.setFontSize(9);doc.setTextColor(90,98,115);doc.text("Employee signature",48,y+65);doc.text("Date",W-230,y+65);doc.setTextColor(0,0,0)}
+docFooter(doc,st);return doc}
+function dlLetter(S){var e=curEmp();if(!e||!window.jspdf){toast(e?"PDF tool did not load":"Add an employee first");return}saveFile(S+"-letter-"+ecode(e)+".pdf",buildLetter(S,e).output("arraybuffer"))}
+function slipText(e,M){var st=data.set,I=slipInfo(e,M),r=I.r;return "Dear "+e.name+",\n\nPlease find your payslip for "+monthName(M)+" attached to this email.\n\nSummary\nEmployee ID: "+ecode(e)+"\nPay period: "+cyc(M).label+"\nPaid days: "+I.paid+" of "+I.n+"\nTotal earnings: Rs. "+inr2(r.sal)+"\nTotal deductions: Rs. "+inr2(r.cut)+"\nNet pay: Rs. "+inr2(r.sal-r.cut)+"\n\nRegards,\n"+(st.sign||"")+"\n"+(st.co||"")}
+async function sendMail(to,sub,body,att){if(window.SENDING)return;if(!okMail(to)){toast("This staff has no valid Mail ID. Add it in Employees, Edit.");return}
+var M=null;try{M=await claude.use("mcp")}catch(e){}if(!M){toast("Send is not available here");return}
+window.SENDING=true;toast("Sending...");try{var args={to:[to.trim()],subject:sub,body:body};if(att)args.attachments=att;await M.callTool("Gmail","send_message",args);toast("Mail sent to "+to.trim())}
+catch(e){var c=e&&e.code;if(c=="approval_required")toast("Please allow Gmail when Claude asks, then press Send mail again");else if(c=="needs_reauth"||c=="server_not_connected")toast("Connect Gmail in Claude Settings, Connectors, then try again");else toast("Could not send. Check your Gmail Sent folder before sending again.")}
+window.SENDING=false}
+function pdfB64(doc){return doc.output("datauristring").split(",").pop()}
+function mailSlip(){var e=curEmp();if(!e)return;if(!window.jspdf){toast("PDF tool did not load");return}var M=window.pm||curM();sendMail(e.email,"Payslip - "+cyc(M).label+" - "+(data.set.co||"Company"),slipText(e,M),[{content:pdfB64(buildSlip(e,M)),filename:"payslip-"+ecode(e)+"-"+M+".pdf",mimeType:"application/pdf"}])}
+function mailLetter(S){var e=curEmp();if(!e)return;if(!window.jspdf){toast("PDF tool did not load");return}var st=data.set,nm=S=="offer"?"offer letter":"welcome letter";sendMail(e.email,letterSub(S,e)+" - "+(st.co||"Company"),"Dear "+e.name+",\n\nPlease find your "+nm+" attached to this email.\n\nRegards,\n"+(st.sign||"")+"\n"+(st.co||""),[{content:pdfB64(buildLetter(S,e)),filename:S+"-letter-"+ecode(e)+".pdf",mimeType:"application/pdf"}])}
+function saveTp(S,v){data.set[S=="offer"?"ot":"wt"]=v;save();toast("Template saved")}
+function saveCo(){data.set.co=document.getElementById("co").value.trim();data.set.addr=document.getElementById("cad").value.trim();data.set.sign=document.getElementById("sg").value.trim();save();toast("Saved")}
+function saveCs(){var v=+document.getElementById("cs").value;if(v>=1&&v<=28){data.set.cs=Math.floor(v);save();render()}else toast("Enter a day between 1 and 28")}
+function setView(S){var st=data.set,back='<button class="btn sm ghost" style="margin-bottom:10px" onclick="window.ss=\'\';render()">Back</button>';
+if(!S)return '<div class="card"><b>Company details</b><div class="mut">Used in letters and payslips.</div>'+logoRow()+'<input id="co" placeholder="Company name" value="'+esc(st.co)+'"><input id="cad" placeholder="Address" value="'+esc(st.addr)+'"><input id="sg" placeholder="Signed by (name, title)" value="'+esc(st.sign)+'"><button class="btn" onclick="saveCo()">Save</button></div>'+[["cycle","Cycle","Salary cycle start day"],["welcome","Welcome letter","Template and PDF"],["offer","Offer letter","Template and PDF"],["slip","Payslip","Generate and download PDF"],["perm","Permissions","Roles, access and PIN"],["backup","Backup / Restore","Move your data to another account"]].map(function(x){return '<div class="card top" style="cursor:pointer" onclick="window.ss=\''+x[0]+'\';render()"><div><b>'+x[1]+'</b><div class="mut">'+x[2]+'</div></div><span class="mut">&gt;</span></div>'}).join("");
+if(S=="cycle"){var M=curM();return back+'<div class="card"><b>Cycle</b><div class="mut">Cycle starts on this day of the month and ends the day before the same day next month.</div><input id="cs" type="number" min="1" max="28" value="'+st.cs+'"><button class="btn" onclick="saveCs()">Save</button></div><div class="card"><b>Example</b>'+[-1,0,1].map(function(k){var d=new Date(Date.UTC(+M.slice(0,4),+M.slice(5,7)-1+k,1)),m=d.getUTCFullYear()+"-"+("0"+(d.getUTCMonth()+1)).slice(-2),c=cyc(m);return '<div class="top mut" style="margin-top:6px"><span>'+c.label+'</span><span>'+c.dates.length+' days</span></div>'}).join("")+'</div>'}
+if(S=="backup"){var rs=window.S_rs;return back+'<div class="card"><b>Download backup</b><div class="mut">Saves all staff, attendance, leave, expenses, salary status, settings and logo in one file.</div><div class="acts"><button class="btn sm" onclick="dlBackup()">Download backup</button></div></div><div class="card"><b>Restore backup</b><div class="mut">Choose a backup file. It replaces the data in this app.</div><input type="file" accept=".json,application/json" onchange="pickBackup(this)"></div>'+(rs?'<div class="card c-pn"><b>Replace current data?</b><div class="mut">The backup has '+rs.emps.length+' staff. Current data will be replaced.</div><div class="acts"><button class="btn sm" onclick="doRestore()">Yes, restore</button><button class="btn sm ghost" onclick="cancelRestore()">Cancel</button></div></div>':'')}
+if(S=="perm"){var p=st.perm,rn=Object.keys(p.roles);return back+'<div class="card"><b>PIN</b><div class="mut">Needed to switch role when you are not Admin. Without a PIN, anyone can switch back to Admin.</div><input id="pn" type="password" inputmode="numeric" placeholder="'+(p.pin?"PIN is set. Enter a new one to change":"Set a PIN")+'"><div class="acts"><button class="btn sm" onclick="savePin()">Save PIN</button>'+(p.pin?'<button class="btn sm ghost" onclick="clrPin()">Remove PIN</button>':'')+'</div></div><div class="card"><b>Admin</b><div class="mut">Full access to every tab, including Settings.</div></div>'+rn.map(function(r,i){return '<div class="card"><div class="top"><b>'+esc(r)+'</b><button class="btn sm ghost" onclick="delRole('+i+')">Delete</button></div>'+TABS.filter(function(x){return x[0]!="set"}).map(function(x){return '<label style="display:flex;gap:10px;align-items:center;margin:8px 0"><input type="checkbox" style="width:auto;margin:0"'+(p.roles[r].indexOf(x[0])>-1?" checked":"")+' onchange="togPerm('+i+',\''+x[0]+'\',this.checked)">'+x[1]+'</label>'}).join("")+'</div>'}).join("")+'<div class="card"><b>Add role</b><input id="nr" placeholder="Role name"><button class="btn" onclick="addRole()">Add role</button></div><p class="mut">These permissions control what is shown in this browser. They are not a secure login.</p>'}
+var e=curEmp();
+if(S=="welcome"||S=="offer"){var of=S=="offer",tp=of?st.ot:st.wt;return back+'<div class="card"><b>'+(of?"Offer letter":"Welcome letter")+'</b><select onchange="window.le=+this.value;render()">'+empOpts(e&&e.id)+'</select>'+(of?'<div class="mut">Joining date</div><input type="date" value="'+(window.lj||td())+'" onchange="window.lj=this.value;render()">':'')+'<div class="mut">Template. You can use {name} {role} {id} {salary} {company} {date} {signatory}'+(of?' {joining}':'')+'</div><textarea rows="9" onchange="saveTp(\''+S+'\',this.value)">'+esc(tp)+'</textarea></div><div class="card"><div class="mut">Preview</div><div style="white-space:pre-wrap;margin-top:6px">'+esc(e?fill(tp,e):"Add an employee first.")+'</div><div class="acts"><button class="btn sm" onclick="dlLetter(\''+S+'\')">Download PDF</button><button class="btn sm ghost" onclick="mailLetter(\''+S+'\')">Send mail</button></div></div>'}
+if(S=="slip"){var PM=window.pm||curM(),pr=e?payroll(PM).filter(function(r){return r.id==e.id})[0]:null;return back+'<div class="card"><b>Payslip</b><select onchange="window.le=+this.value;render()">'+empOpts(e&&e.id)+'</select><input type="month" value="'+PM+'" onchange="window.pm=this.value;render()"><div class="mut">Cycle: '+cyc(PM).label+'</div></div>'+(pr?'<div class="card"><b>'+esc(st.co||"Company")+'</b><div class="mut">Payslip, '+cyc(PM).label+'</div><div style="margin:6px 0"><b>'+esc(pr.name)+'</b> <span class="mut">'+esc(pr.code)+'</span></div><div class="sc">'+tbl(slipRows(pr)[0],slipRows(pr).slice(1))+'</div><div class="acts"><button class="btn sm" onclick="dlSlip()">Download PDF</button><button class="btn sm ghost" onclick="mailSlip()">Send mail</button></div></div>':'<p class="mut">Add an employee first.</p>')}
+return ""}
+function stat(d,id){var s=(data.att[d]||{})[id];if(s){var tt=(data.tm[d]||{})[id];return{s:s,p:false,x:(s=="Present"||s=="Half day"||s=="Permission")&&!(tt&&tt.o)}}var q="";data.leaves.forEach(function(l){if(l.emp==id&&l.status=="Pending"&&l.from<=d&&l.to>=d&&(l.type=="Absent"||l.type=="Week off"))q=l.type});return q?{s:q,p:true}:{s:"",p:false}}
+function cls(o){return o.x?"c-og":o.p?(o.s=="Absent"?"c-pn":"c-wo"):(o.s=="Present"||o.s=="Half day")?"c-pr":o.s=="Permission"?"c-pm":o.s=="Absent"?"c-ab":o.s=="Week off"?"c-wo":""}
+function lab(o){return o.p?o.s+" (Pending)":o.s}
+function legend(){return '<div class="lg"><span class="c-pr">Present</span><span class="c-og">OUT pending</span><span class="c-pm">Permission</span><span class="c-ab">Absent (Approved)</span><span class="c-pn">Absent (Pending)</span><span class="c-wo">Week off</span></div>'}
+function refCell(d,id){var o=stat(d,id),c=cls(o);Array.prototype.forEach.call(document.querySelectorAll('[data-k="'+d+'|'+id+'"]'),function(td){td.className=c;var x=td.querySelector("input,select");if(x)x.disabled=!!o.s});var t=document.getElementById("t_"+d+"_"+id);if(t)t.textContent=hrs(d,id)||"0:00";var s=document.getElementById("s_"+d+"_"+id);if(s)s.value=o.p?"":o.s}
+function markEd(d,id,s){mark(d,id,s);render()}
+function setTmE(d,id,k,v){setTm(d,id,k,v);render()}
+function edTog(K){var v=document.getElementById("es_"+K).value;document.getElementById("et_"+K).style.display=(v=="Present"||v=="Half day"||v=="Permission")?"":"none"}
+function edSave(d,id){var K=d+'_'+id,v=document.getElementById("es_"+K).value,i=document.getElementById("ei_"+K).value,o=document.getElementById("eo_"+K).value,pf=document.getElementById("epf_"+K).value,pt=document.getElementById("ept_"+K).value,tmv=(v=="Present"||v=="Half day"||v=="Permission");
+if(tmv&&!i){toast("IN time is compulsory");return}if(tmv&&((pf&&!pt)||(!pf&&pt)||(v=="Permission"&&!pf))){toast("Enter permission From and To time");return}
+var wm="";if(v=="Week off"){var ee=empById(id),r0=woFix(ee,d,v);if(r0!=v){v=r0;wm="Week off limit reached ("+woLim(ee)+" per month). Marked Absent.";document.getElementById("es_"+K).value=v;edTog(K)}}
+data.att[d]=data.att[d]||{};if(v)data.att[d][id]=v;else delete data.att[d][id];
+if(tmv){data.tm[d]=data.tm[d]||{};data.tm[d][id]={i:i,o:o,pf:tmv?pf:"",pt:tmv?pt:""}}else if(data.tm[d]&&data.tm[d][id])delete data.tm[d][id];
+save();var c=document.getElementById("ed_"+K),ob=stat(d,id);c.className="card "+cls(ob);document.getElementById("ex_"+K).textContent=hrs(d,id)||"0:00";toast(wm||"Saved")}
+function edRows(sf,d1,d2){if(d2<d1)d2=d1;var ds=[],t=Date.parse(d1);while(t<=Date.parse(d2)&&ds.length<62){ds.push(new Date(t).toISOString().slice(0,10));t+=864e5}
+var E=data.emps.filter(function(e){return e.att!==false&&(!sf||e.id==sf)}),out="",n=0;
+ds.forEach(function(d){E.forEach(function(e){if(n>=150)return;n++;var o=stat(d,e.id),tm=(data.tm[d]||{})[e.id]||{},s=(data.att[d]||{})[e.id]||"";
+var K=d+'_'+e.id,sh=(s=="Present"||s=="Half day"||s=="Permission");
+out+='<div class="card '+cls(o)+'" id="ed_'+K+'"><div class="top"><div><b>'+esc(e.name)+'</b><div class="mut">'+esc(e.dept)+' · '+fd(d)+' '+dn(d)+(o.p?' · '+lab(o):'')+'</div></div><select id="es_'+K+'" style="width:140px;margin:0" onchange="edTog(\''+K+'\')"><option value="">Not marked</option>'+["Present","Permission","Half day","Absent","Week off"].map(function(x){return '<option'+(x==s?" selected":"")+'>'+x+'</option>'}).join("")+'</select></div><div class="row" id="et_'+K+'" style="margin-top:8px;'+(sh?'':'display:none')+'"><div><div class="mut">In (compulsory)</div><input type="time" id="ei_'+K+'" style="margin:0" value="'+(tm.i||"")+'"></div><div><div class="mut">Out</div><input type="time" id="eo_'+K+'" style="margin:0" value="'+(tm.o||"")+'"></div><div><div class="mut">Total</div><div id="ex_'+K+'" style="padding:10px 0">'+(hrs(d,e.id)||"0:00")+'</div></div><div><div class="mut">Permission from</div><input type="time" id="epf_'+K+'" style="margin:0" value="'+(tm.pf||"")+'"></div><div><div class="mut">Permission to</div><input type="time" id="ept_'+K+'" style="margin:0" value="'+(tm.pt||"")+'"></div></div><div class="acts"><button class="btn sm" onclick="edSave(\''+d+'\','+e.id+')">Save</button></div></div>'})});
+return (out||'<p class="mut">No staff.</p>')+(n>=150?'<p class="mut">Showing the first 150. Narrow the filters.</p>':'')}
+function saveEmp(id){var e=data.emps.filter(function(x){return x.id==id})[0],n=document.getElementById("ef_n").value.trim();if(!e||!n)return;e.name=n;e.role=document.getElementById("ef_r").value.trim()||"-";e.dept=document.getElementById("ef_d").value.trim()||"General";e.email=document.getElementById("ef_m").value.trim()||"-";e.salary=+document.getElementById("ef_s").value||0;e.ws=document.getElementById("ef_ws").value;e.we=document.getElementById("ef_we").value;e.wo=+document.getElementById("ef_wo").value||0;window.S_ed=0;save();render()}
+function hdr(){var t=document.getElementById("ttl"),L=data.set.logo;t.innerHTML=(L?'<img src="'+L.d+'" alt="" style="height:28px;vertical-align:middle;margin-right:8px;border-radius:6px">':'')+esc(data.set.co||"HR App")}
+function logoRow(){var L=data.set.logo,ic='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>',tr='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>';return '<div class="top" style="margin:8px 0">'+(L?'<img src="'+L.d+'" alt="Logo" style="height:48px;max-width:60%;border-radius:6px">':'<span class="mut">No logo</span>')+'<div style="display:flex;gap:8px"><label class="ib" title="Add logo"><input type="file" accept="image/*" style="display:none" onchange="pickLogo(this)">'+ic+'</label>'+(L?'<button class="ib" title="Remove logo" onclick="rmLogo()">'+tr+'</button>':'')+'</div></div>'}
+function pickLogo(inp){var f=inp.files&&inp.files[0];if(!f)return;var r=new FileReader();r.onload=function(){var im=new Image();im.onload=function(){var k=Math.min(1,240/Math.max(im.width,im.height)),w=Math.round(im.width*k),h=Math.round(im.height*k),c=document.createElement("canvas");c.width=w;c.height=h;c.getContext("2d").drawImage(im,0,0,w,h);data.set.logo={d:c.toDataURL("image/png"),w:w,h:h};save();render()};im.onerror=function(){toast("Could not read the image")};im.src=r.result};r.readAsDataURL(f)}
+function rmLogo(){delete data.set.logo;save();render()}
+var TABS=[["dash","Dashboard"],["emp","Employees"],["att","Attendance"],["aed","Edit attendance"],["leave","Leave"],["exp","Expenses"],["pay","Payroll"],["rec","Hiring"],["rep","Reports"],["set","Settings"]];
+function allowed(t){var p=data.set.perm;return p.role=="Admin"||(p.roles[p.role]||[]).indexOf(t)>-1}
+function roleBar(){if(LOCKED)return '<div class="top mut" style="margin-bottom:10px"><span>'+esc(WHO)+' · <b>'+esc(data.set.perm.role)+'</b></span><button class="btn sm ghost" onclick="doLogout()">Logout</button></div>';var p=data.set.perm,rs=["Admin"].concat(Object.keys(p.roles)),h='<div class="top mut" style="margin-bottom:10px"><span>Role: <b>'+esc(p.role)+'</b></span><button class="btn sm ghost" onclick="window.S_sw=!window.S_sw;render()">Switch role</button></div>';
+if(window.S_sw)h+='<div class="card"><select id="rs">'+rs.map(function(r){return '<option'+(r==p.role?" selected":"")+'>'+esc(r)+'</option>'}).join("")+'</select>'+((p.pin&&p.role!="Admin")?'<input id="rp" type="password" inputmode="numeric" placeholder="PIN">':'')+'<button class="btn" onclick="doSwitch()">Switch</button></div>';return h}
+function doSwitch(){var p=data.set.perm,r=document.getElementById("rs").value,pn=document.getElementById("rp");if(p.pin&&p.role!="Admin"&&(!pn||pn.value!=p.pin)){toast("Wrong PIN");return}p.role=r;window.S_sw=false;save();render()}
+function togPerm(i,t,on){var p=data.set.perm,a=p.roles[Object.keys(p.roles)[i]],k=a.indexOf(t);if(on&&k<0)a.push(t);if(!on&&k>-1)a.splice(k,1);save()}
+function addRole(){var n=document.getElementById("nr").value.trim(),p=data.set.perm;if(!n||n=="Admin"||p.roles[n]){toast("Enter a new role name");return}p.roles[n]=["att"];save();render()}
+function delRole(i){var p=data.set.perm,r=Object.keys(p.roles)[i];delete p.roles[r];if(p.role==r)p.role="Admin";save();render()}
+function savePin(){var v=document.getElementById("pn").value.trim();if(v.length<4){toast("PIN must be at least 4 characters");return}data.set.perm.pin=v;save();render();toast("PIN saved")}
+function clrPin(){data.set.perm.pin="";save();render()}
+function migrate(){data.att=data.att||{};data.tm=data.tm||{};data.rec=data.rec||[];data.exp=data.exp||[];data.paid=data.paid||{};data.leaves=data.leaves||[];data.emps=data.emps||[];data.nid=data.nid||1000;initSet();data.emps.forEach(function(e){if(e.salary==null)e.salary=0;if(!e.code)e.code=nextCode()})}
+function dlBackup(){saveFile("hr-backup-"+td()+".json",JSON.stringify(data))}
+function pickBackup(inp){var f=inp.files&&inp.files[0];if(!f)return;var r=new FileReader();r.onload=function(){try{var o=JSON.parse(r.result);if(!o||!Array.isArray(o.emps))throw 0;window.S_rs=o;render()}catch(e){toast("This is not a valid backup file")}};r.readAsText(f)}
+function doRestore(){data=window.S_rs;window.S_rs=null;migrate();save();render();toast("Data restored")}
+function cancelRestore(){window.S_rs=null;render()}
+function addExp(){var a=+document.getElementById("xa").value,e=document.getElementById("xe").value;if(!a||!e)return;data.exp.push({id:data.nid++,emp:+e,type:document.getElementById("xt").value,note:document.getElementById("xn").value.trim(),amt:a,date:document.getElementById("xd").value||new Date().toISOString().slice(0,10)});save();render()}
+function delExp(id){data.exp=data.exp.filter(function(x){return x.id!=id});save();render()}
+function setPaid(M,id,v){data.paid[M]=data.paid[M]||{};if(v)data.paid[M][id]=true;else delete data.paid[M][id];save();render()}
+function setL(id,s){data.leaves.forEach(function(l){if(l.id==id){l.status=s;if(s=="Approved"&&(l.type=="Week off"||l.type=="Absent")){for(var t=Date.parse(l.from);t<=Date.parse(l.to);t+=864e5){var d=new Date(t).toISOString().slice(0,10);data.att[d]=data.att[d]||{};data.att[d][l.emp]=woFix(empById(l.emp),d,l.type)}}}});save();render()}
+var DB=null,DBON=false,OWN=false,ROLE=null,LAST={},PEND={},TRY={},BUSY=false,LOGO=null,RT=null;
+function locSave(){try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}}
+function dbParts(){var o={},c={emps:data.emps,leaves:data.leaves,nid:data.nid,exp:data.exp,paid:data.paid,rec:data.rec},st=JSON.parse(JSON.stringify(data.set));delete st.logo;if(st.perm)delete st.perm.role;c.set=st;
+o.core=JSON.stringify(c);o.logo=JSON.stringify(data.set.logo||null);
+var ds={};Object.keys(data.att).forEach(function(d){ds[d]=1});Object.keys(data.tm).forEach(function(d){ds[d]=1});
+Object.keys(ds).forEach(function(d){var a=data.att[d]||{},t=data.tm[d]||{};if(Object.keys(a).length||Object.keys(t).length)o["d-"+d]=JSON.stringify({a:a,t:t})});return o}
+function dbSync(){if(!DB||!DBON)return;var P=dbParts();
+Object.keys(P).forEach(function(n){if(LAST[n]!==P[n]){LAST[n]=P[n];PEND[n]=P[n]}});
+Object.keys(LAST).forEach(function(n){if(!(n in P)){delete LAST[n];PEND[n]=null}});pump()}
+async function pump(){if(BUSY)return;BUSY=true;
+try{while(true){var ks=Object.keys(PEND);if(!ks.length)break;var n=ks[0],v=PEND[n];delete PEND[n];
+try{var r=DB.collection("hr").doc(n);if(v===null)await r.delete();else await r.set({j:v});TRY[n]=0}
+catch(e){if(e&&e.code=="unavailable"&&(TRY[n]=(TRY[n]||0)+1)<4){if(!(n in PEND))PEND[n]=v;await new Promise(function(f){setTimeout(f,2500)})}else{delete LAST[n];toast("Could not save to shared data. You may not have edit access.")}}}}
+finally{BUSY=false}}
+function dbApply(n,type,doc){if(n in PEND)return false;var j=null;if(type!="removed"){var x=doc.data();j=x&&x.j}
+if(j==null){delete LAST[n];if(n.indexOf("d-")==0){var d0=n.slice(2);if(data.att[d0]||data.tm[d0]){delete data.att[d0];delete data.tm[d0];return true}}return false}
+if(LAST[n]===j)return false;var o;try{o=JSON.parse(j)}catch(e){return false}LAST[n]=j;
+if(n=="core"){var role=data.set&&data.set.perm&&data.set.perm.role;if(GR)role=GR;
+["emps","leaves","nid","exp","paid","rec"].forEach(function(k){data[k]=o[k]});data.set=o.set||{};if(LOGO)data.set.logo=LOGO;initSet();data.set.perm.role=role||"Admin";return true}
+if(n=="logo"){LOGO=o;if(!data.set)data.set={};if(o)data.set.logo=o;else delete data.set.logo;return true}
+if(n.indexOf("d-")==0){var d=n.slice(2);data.att[d]=o.a||{};data.tm[d]=o.t||{};return true}return false}
+function dbRender(){var a=document.activeElement;if(a&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)){clearTimeout(RT);RT=setTimeout(dbRender,2500);return}render()}
+function dbListen(){DB.collection("hr").onSnapshot(function(snap){var was=DBON;
+if(!DBON){if(snap.metadata.fromCache&&snap.empty)return;
+if(snap.empty){if(OWN){DBON=true;toast("Shared data is on");dbSync()}return}
+DBON=true;data.att={};data.tm={};LAST={};toast("Shared data connected")}
+var list=was?snap.docChanges().map(function(c){return{n:c.doc.id,t:c.type,d:c.doc}}):snap.docs.map(function(d){return{n:d.id,t:"added",d:d}}),ch=false;
+list.forEach(function(c){if(dbApply(c.n,c.t,c.d))ch=true});
+if(ch){locSave();dbRender()}},function(e){toast("Shared data is not reachable")})}
+var GATE="load",LOCKED=false,GR=null,ACC=[],HRON=false,SESS=null,ACCOK=false,WHO="";
+function lsGet(){try{return JSON.parse(localStorage.getItem("hr-login")||"null")}catch(e){return null}}
+function lsSet(v){try{if(v)localStorage.setItem("hr-login",JSON.stringify(v));else localStorage.removeItem("hr-login")}catch(e){}}
+function accFind(u,m){u=String(u||"").trim().toLowerCase();m=String(m||"").trim().toLowerCase();for(var i=0;i<ACC.length;i++){if(String(ACC[i].u).toLowerCase()==u&&String(ACC[i].m).toLowerCase()==m)return ACC[i]}return null}
+function gateView(){document.getElementById("nav").innerHTML="";var h;
+if(GATE=="login")h='<div class="card"><b>Login</b><div class="mut" style="margin-bottom:8px">Enter the User ID, Mail ID and Password given by your admin.</div><input id="lu" placeholder="User ID" autocomplete="off"><input id="lm" type="email" placeholder="Mail ID" autocomplete="off"><input id="lp" type="password" placeholder="Password" autocomplete="off"><button class="btn" onclick="doLogin()">Login</button></div>';
+else h='<div class="card">'+({load:"Loading...",err:"Could not connect. Please reload the page."}[GATE]||"")+'</div>';
+document.getElementById("view").innerHTML=h}
+async function hashPw(u,pw){if(!window.crypto||!crypto.subtle)throw 0;var b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode("hr:"+String(u).toLowerCase()+":"+pw));return Array.prototype.map.call(new Uint8Array(b),function(x){return("0"+x.toString(16)).slice(-2)}).join("")}
+async function doLogin(){var pw=document.getElementById("lp").value,a=accFind(document.getElementById("lu").value,document.getElementById("lm").value);if(!a||!pw){toast("Wrong User ID, Mail ID or Password");return}
+if(!a.h){toast("No password set. Ask your admin.");return}
+var h;try{h=await hashPw(a.u,pw)}catch(e){toast("This browser cannot log in");return}
+if(h!==a.h){toast("Wrong User ID, Mail ID or Password");return}SESS={u:a.u,m:a.m,h:h};lsSet(SESS);enter(a)}
+function enter(a){GR=a.r;WHO=a.n||a.u;GATE=false;data.set.perm.role=a.r;locSave();if(!HRON){HRON=true;dbListen()}dbRender()}
+function doLogout(){lsSet(null);SESS=null;GR=null;GATE="login";render()}
+function accCheck(){var a=SESS?accFind(SESS.u,SESS.m):null;if(a&&a.h&&a.h===SESS.h){enter(a);return}if(SESS){lsSet(null);SESS=null}GR=null;if(GATE!="login"){GATE="login";render()}}
+function watchAcc(){DB.doc("acc/list").onSnapshot(function(sn){if(sn.metadata.fromCache&&!sn.exists&&!ACCOK)return;ACCOK=true;var x=sn.exists?sn.data():null;try{ACC=x&&x.j?JSON.parse(x.j):[]}catch(e){ACC=[]}
+if(OWN){if(tab=="set")dbRender()}else accCheck()},function(){if(!OWN){GATE="err";render()}})}
+function accWrite(l){DB.doc("acc/list").set({j:JSON.stringify(l)}).then(function(){ACC=l;window.AE=null;window.AR=null;window.AEMP=null;toast("Saved");render()},function(){toast("Could not save")})}
+var APPURL="https://claude.ai/artifact/7Uf2T3NiukeC14Vas8ZnzV";
+function mkMsg(o,pw){return{to:o.m,body:"Hello "+o.n+",\n\nYour login for "+(data.set.co||"the HR App")+":\n\nLink: "+APPURL+"\nUser ID: "+o.u+"\nMail ID: "+o.m+"\nPassword: "+pw+"\n\nOpen the link. If Claude asks you to sign in, use this same Mail ID. Then login with the User ID, Mail ID and Password above."}}
+function smCard(){var m=window.SM;if(!m)return "";return '<div class="card"><b>Send login to '+esc(m.to)+'</b><div class="mut" style="margin-bottom:8px">Press Send mail to send it from your Gmail. Or copy it and paste it in WhatsApp.</div><textarea id="smb" rows="10">'+esc(m.body)+'</textarea><div class="acts"><button class="btn sm" id="smsend" onclick="smMail()">Send mail</button><button class="btn sm ghost" onclick="smCopy()">Copy message</button><button class="btn sm ghost" onclick="smAddr()">Copy email address</button><button class="btn sm ghost" onclick="window.SM=null;render()">Done</button></div></div>'}
+function smBody(){var t=document.getElementById("smb");return t?t.value:window.SM.body}
+function smSend(){var u="mailto:"+encodeURIComponent(window.SM.to)+"?subject="+encodeURIComponent("Your HR App login")+"&body="+encodeURIComponent(smBody());try{var w=window.open(u,"_blank");if(!w)toast("Could not open the mail app. Use Copy message.")}catch(e){toast("Could not open the mail app. Use Copy message.")}}
+function smCopy(){var t=smBody(),ok=false;try{if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(function(){toast("Copied")},function(){smSel()});return}}catch(e){}smSel()}
+async function smMail(){var m=window.SM;if(!m||m.busy)return;if(!okMail(m.to)){toast("Invalid Mail ID");return}
+var M=null;
+if(!M){toast("Send is not available here. Use Copy message.");return}
+m.busy=true;var b=document.getElementById("smsend");if(b){b.disabled=true;b.textContent="Sending..."}
+try{await M.callTool("Gmail","send_message",{to:[m.to],subject:"Your HR App login",body:smBody()});window.SM=null;toast("Mail sent to "+m.to);render()}
+catch(e){m.busy=false;if(b){b.disabled=false;b.textContent="Send mail"}var c=e&&e.code;
+if(c=="approval_required")toast("Please allow Gmail when Claude asks, then press Send mail again");
+else if(c=="needs_reauth"||c=="server_not_connected")toast("Connect Gmail in Claude Settings, Connectors, then try again");
+else toast("Could not send. Check your Gmail Sent folder before sending again.")}}
+function smAddr(){var t=window.SM.to;try{if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(function(){toast("Email address copied")},function(){toast(t)});return}}catch(e){}toast(t)}
+function smSel(){var x=document.getElementById("smb");if(x){x.focus();x.select();try{if(document.execCommand("copy")){toast("Copied");return}}catch(e){}}toast("Select the message and copy it")}
+async function accResend(i){var a=ACC[i],ch="abcdefghjkmnpqrstuvwxyz23456789",b=new Uint8Array(8),pw="";crypto.getRandomValues(b);for(var j=0;j<8;j++)pw+=ch[b[j]%ch.length];
+var h;try{h=await hashPw(a.u,pw)}catch(e){toast("This browser cannot save passwords");return}
+var l=ACC.slice(),o={n:a.n,r:a.r,u:a.u,m:a.m,h:h,e:a.e||""};l[i]=o;window.SM=mkMsg(o,pw);accWrite(l)}
+function okMail(x){x=String(x||"").trim();return x.indexOf("@")>0&&x.length>3}
+function empById(id){return data.emps.filter(function(e){return e.id==id})[0]}
+async function accSave(){var r=document.getElementById("ar").value,n,m,eid="",u=document.getElementById("au").value.trim(),pw=document.getElementById("ap").value;
+if(r=="Admin"){n=document.getElementById("an").value.trim();m=document.getElementById("am").value.trim();if(!n){toast("Enter the name");return}}
+else{var ev=document.getElementById("ae").value,em=empById(ev);if(!em){toast("Select a staff");return}eid=em.id;n=em.name;m=okMail(em.email)?em.email.trim():document.getElementById("am").value.trim()}
+if(!u){toast("Enter a User ID");return}if(!okMail(m)){toast("Enter a valid Mail ID");return}
+var l=ACC.slice(),k=-1;for(var i=0;i<l.length;i++){if(String(l[i].u).toLowerCase()==u.toLowerCase())k=i}
+if(!pw&&(k<0||!l[k].h)){toast("Create a password");return}if(pw&&pw.length<4){toast("Password must be at least 4 characters");return}
+var h=k>-1?l[k].h:"";if(pw){try{h=await hashPw(u,pw)}catch(e){toast("This browser cannot save passwords");return}}
+if(eid){var em2=empById(eid);if(em2&&!okMail(em2.email)){em2.email=m;save()}}
+var o={n:n,r:r,u:u,m:m,h:h,e:eid};if(k>-1)l[k]=o;else l.push(o);window.SM=pw?mkMsg(o,pw):null;accWrite(l)}
+function accDel(i){var l=ACC.slice();l.splice(i,1);accWrite(l)}
+function accEdit(i){var a=ACC[i];window.AE=a;window.AR=a.r;window.AEMP=a.e||"";render()}
+function accRole(v){window.AR=v;window.AEMP="";window.AE=null;render()}
+function accEmp(v){window.AEMP=v;render()}
+function accessCard(){if(!DB||!OWN)return '<div class="card"><b>Access</b><div class="mut">Only the owner can create logins, and shared data must be on.</div></div>';
+var p=data.set.perm,e=window.AE||{},rs=["Admin"].concat(Object.keys(p.roles)),r=window.AR||e.r||"Admin",eid=window.AEMP!=null?window.AEMP:(e.e||""),em=r=="Admin"?null:empById(eid),f='';
+f+='<select id="ar" onchange="accRole(this.value)">'+rs.map(function(x){return '<option value="'+esc(x)+'"'+(x==r?" selected":"")+'>'+esc(x)+' login</option>'}).join("")+'</select>';
+if(r=="Admin"){f+='<input id="an" placeholder="Name" value="'+esc(e.n||"")+'"><input id="au" placeholder="User ID" value="'+esc(e.u||"")+'"><input id="am" type="email" placeholder="Mail ID" value="'+esc(e.m||"")+'">'}
+else{f+='<select id="ae" onchange="accEmp(this.value)"><option value="">Select '+esc(r)+'</option>'+data.emps.map(function(x){return '<option value="'+x.id+'"'+(x.id==eid?" selected":"")+'>'+esc(x.name)+' ('+esc(ecode(x))+') · '+esc(x.dept)+'</option>'}).join("")+'</select>';
+if(em){var has=okMail(em.email);f+='<div class="card" style="background:var(--bg)"><div><b>'+esc(em.name)+'</b></div><div class="mut">ID: '+esc(ecode(em))+' · '+esc(em.role)+' · '+esc(em.dept)+'</div><div class="mut">Mail ID: '+(has?esc(em.email):"not saved, type it below")+'</div></div>'+(has?'':'<input id="am" type="email" placeholder="Mail ID" value="'+esc(e.m||"")+'">')+'<input id="au" placeholder="User ID" value="'+esc(e.u||ecode(em))+'">'}}
+if(r=="Admin"||em)f+='<input id="ap" type="text" autocomplete="off" placeholder="'+(e.h?"New password (leave empty to keep)":"Create password")+'"><button class="btn" onclick="accSave()">Save</button>';
+return smCard()+'<div class="card"><b>Create login</b><div class="mut" style="margin-bottom:8px">Admin: type the details. Staff or Manager: select a saved employee, then create the User ID and Password. Share the link first (Share button, Contributor access).</div>'+f+'</div>'
++(ACC.length?ACC.map(function(a,i){return '<div class="card"><div class="top"><b>'+esc(a.n)+'</b><span class="tag Approved">'+esc(a.r)+'</span></div><div class="mut">User ID: '+esc(a.u)+'</div><div class="mut">Mail ID: '+esc(a.m)+'</div><div class="mut">Password: '+(a.h?"set":"not set")+'</div><div class="acts"><button class="btn sm ghost" onclick="accEdit('+i+')">Edit</button><button class="btn sm ghost" onclick="accResend('+i+')">Resend</button><button class="btn sm ghost" onclick="accDel('+i+')">Remove</button></div></div>'}).join(""):'<p class="mut">No logins yet.</p>')+'<p class="mut">Each role shows only the tabs you choose in Permissions. Resend makes a new password and the old one stops working. This controls what the app shows. It is not a bank-level secure login.</p>'}
+async function dbInit(){setTimeout(function(){if(GATE=="load"&&!DB){GATE=false;render()}},12000);
+try{if(typeof claude=="undefined"){GATE=false;render();return}
+DB=await claude.use("db");if(!DB){GATE=false;render();return}
+var u=await claude.use("user");OWN=u?!!(await u.isOwner()):false;GATE=false;dbListen();render()}catch(e){GATE=false;render()}}
+render();dbInit();
+</script>
+</body>
+</html>
